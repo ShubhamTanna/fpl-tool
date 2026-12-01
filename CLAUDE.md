@@ -170,7 +170,7 @@ Sections 0-5 are built. Phase 2 replaces the remaining v1/v2 plan above where th
 - Every screen is about his team: his squad, his drafts, candidates to bring in.
 - He wants detail, not abstraction: raw FPL (and later Understat) statistics visible in the interface, with the xP breakdown next to them.
 - He will not hand-tune the model dials. Dials change only through the backtest (Step 6).
-- His team ID is 108672. It is stored in `.env` as `FPL_TEAM_ID` (not committed) and the app reads it from there. No ID input box.
+- Superseded by Phase 3: the team ID is typed into the app. No team ID is ever written into the repo.
 
 ### Review findings (measured 16 Nov 2026, backtest of GW4-10, 4,672 player-gameweeks)
 - Totals are calibrated: 6,206 projected vs 6,394 actual points.
@@ -221,7 +221,7 @@ Save results to data/processed/ so the app can show them.
 Run from the project root: `.venv/bin/streamlit run app/streamlit_app.py`. After editing code under `src/` or `app/common.py`, restart the app (page files reload on their own, imported modules do not).
 
 Pages (`app/app_pages/`), shared helpers in `app/common.py`:
-- **My team**: loads team 108672 from `.env`, applies transfers already made for the next gameweek, plan with lock / ban / max transfers per gameweek / minimum gain / horizon, refresh-data button, deadline in IST, xP by part for every player, top-1,000 ownership, tickers with his clubs first.
+- **My team**: loads the entered team, applies transfers already made for the next gameweek, plan with lock / ban / max transfers per gameweek / minimum gain / horizon, refresh-data button, deadline in IST, xP by part for every player, top-1,000 ownership, tickers with his clubs first.
 - **Drafts**: unlimited drafts in `data/user/drafts.json` (name, start gameweek, note). Created from a copy of the real team or from the squad builder. Swaps enforce budget, positions and 3-per-club. An edit is stored under the gameweek it takes effect. Comparison with the real team: actual points for played gameweeks, projected points ahead, running difference.
 - **Player**: match log, per-90 rates, past seasons, xP by gameweek with its inputs, set pieces, ownership and price trend, record against upcoming opponents (display only), compare mode for 2 to 4 players.
 - **Boosts**: output (multiplies goal and assist points) and minutes (replaces chance of starting), in `data/user/boosts.json`. They feed `project(boosts=...)`, so every page uses them; boosted players are marked `[boost]`. Never deleted: cancelling cuts the end gameweek and stamps it. Ended boosts are scored: xP without, xP with, actual.
@@ -257,7 +257,7 @@ Method notes:
 Step 6 is built, approved and pushed (commit e97a49e). Nine trials, two accepted: defensive-action counts use a negative binomial spread (`dc_dist`) and treat a full 90 and an early substitution separately (`dc_minutes_mix`). Overall error is unchanged; defensive-contribution calibration on the hold-out moved from 0.75 to 0.88. The defender-matchup signal failed twice and is off. Full record: `data/processed/trial_log.csv`.
 
 Decisions Shubham has made (do not re-ask):
-- Team ID 108672, in `.env`, read by the app.
+- Team ID: typed into the app (Phase 3). Locally, `FPL_TEAM_ID` in `.env` may pre-fill the box. Never commit an ID.
 - Checked against the FPL site on 17 Nov 2026: 2 free transfers and 2.1m bank for GW11 are correct.
 - Drafts and boosts live in `data/user/` (gitignored), with an export button for backup.
 - Transfer threshold default 2.0 xP, a visible setting. The backtest could not choose it; it is his rule.
