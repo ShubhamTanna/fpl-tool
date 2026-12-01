@@ -285,6 +285,17 @@ Could not be done in Streamlit:
 - Outlines or rounded chips inside table cells. A table chip is a filled cell, so dark clubs use their lightened colour there.
 - Number bars and colour scales in the same cell: xP columns get bars, other key columns get colour scales.
 
+## Phase 3 - public portfolio project (decided 1 Dec 2026)
+
+Replaces "personal tool, no deploy" from Phase 2. The app is public and hosted on Streamlit Community Cloud.
+- **Team ID** is typed into a box at the top of every page (`common.team_box`), shared through `st.session_state` and kept in the address as `?team=<id>`. Never write a team ID into the repo. Locally, `FPL_TEAM_ID` in `.env` may pre-fill the box; the hosted app never sets it.
+- **APP_MODE** (`src/fpl/config.py`): `local` (default) or `public` (set in the hosted app's Streamlit secrets). Public: drafts and boosts live in the visitor's session only (`SessionStore`), with Download / Upload JSON; no Refresh button; the header shows "Data updated ... IST" from `data/processed/data_built_at.json`.
+- **Caching**: team loads are cached per team ID. Anything built from projections is keyed by `data_stamp()`, which includes a hash of the visitor's boosts, so visitors never see each other's boosts or plans.
+- **The app starts from committed files only**: scoring and squad rules come from `data/processed/game_rules.json` (written by the pipeline from bootstrap-static), not a live call.
+- **Daily refresh**: `.github/workflows/refresh-data.yml` runs `scripts/scheduled_refresh.py` at 10:00 IST and commits `data/processed/` and `data/manual/` when they change. Top-1,000 picks are stored with running numbers in place of team IDs.
+- **Python**: tested on 3.12 (what the workflow uses; choose it on Streamlit Cloud) and 3.15 locally. PuLP 4.2 needs 3.12 or newer.
+- Personal wording is removed from the app and docstrings. Git history was not rewritten, so older commits still contain team IDs.
+
 ## Shubham's methods (encode as signals, test later)
 
 1. **Form x zone matchup (v2):** an in-form player facing a team that is weak in his zone (e.g. a right winger vs a weak left side). Needs:
@@ -299,8 +310,10 @@ He reports doing well above average in FPL. These methods have not been tested o
 ---
 
 ## Open items
+- Deploy on Streamlit Community Cloud is the owner's step (needs his sign-in). Not yet confirmed from the hosted app: whether FPL answers requests from Streamlit Cloud servers. The app shows a message instead of crashing if it does not.
+- The README links to the hosted app with a placeholder until it is deployed.
 - Transfers already made for the next gameweek: the handling is covered by tests on made-up data only. No pending transfer existed on 17 Nov 2026, so it has not been seen working on the real team. Check it the first time a transfer is made before a deadline.
-- The top-1,000 template is from GW10 and is not refreshed by the app's button.
+- The top-1,000 template is re-scanned by the daily workflow once per finished gameweek; the app's button only does it locally when ticked.
 - The Scout rules and the optimizer settings (DECAY, bench weights, FT_VALUE, MIN_GAIN) are judgement calls with no backtest behind them.
 - Odds API key (v2)
 - Understat merge (Section 1) deferred: understat.com was offline on 16 Nov 2026 ("We will come back soon"). When it is back, find the current data endpoint, build the loader and report the FPL id match rate.
