@@ -16,7 +16,11 @@ st.caption("Players to look at. These are prompts for your own judgement: none o
 stamp = c.data_stamp()
 players, pg, proj, nm = c.table("players"), c.table("player_gw"), c.proj(), c.names()
 p, own = players.set_index("player_id"), c.top1k()
-mine = set(c.my_team(stamp)["squad"])
+team = c.team_or_none()
+mine = set(team["squad"]) if team else set()
+if not team:
+    st.caption("No team loaded, so every list includes all players. Enter a team ID at the top to leave out "
+               "the players you already own and mark them on the charts.")
 gws5 = c.gameweeks()[:5]
 xp5 = c.xp_grid(gws5).sum(axis=1)
 XP5 = f"xP GW{gws5[0]}-{gws5[-1]}"

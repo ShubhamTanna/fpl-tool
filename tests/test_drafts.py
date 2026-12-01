@@ -2,7 +2,7 @@
 import pandas as pd
 
 from fpl.optimize.rules import Rules
-from fpl.user import drafts, store
+from fpl.user import drafts
 
 RULES = Rules(squad_count={"GKP": 2, "DEF": 5, "MID": 5, "FWD": 3}, xi_min={"GKP": 1, "DEF": 3, "MID": 2, "FWD": 1},
               xi_max={"GKP": 1, "DEF": 5, "MID": 5, "FWD": 3}, squad_size=15, xi_size=11, team_limit=3,
@@ -63,10 +63,11 @@ def test_hindsight_label():
     assert not drafts.uses_hindsight(drafts.new_draft([], "now", 11, "", SQUAD, {i: 50 for i in SQUAD}, 760, "copy", created_gw=11))
 
 
-def test_store_round_trip_and_export(tmp_path):
-    d = _draft()
-    store.save("drafts", [d], tmp_path)
-    back = store.load("drafts", [], tmp_path)
-    assert back == [d] and drafts.squad_at(back[0], 11) == SQUAD
-    assert store.load("missing", [], tmp_path) == []
-    assert len(store.export_zip(tmp_path)) > 0
+def test_validate_accepts_a_real_draft_and_rejects_junk():
+    assert drafts.validate([_draft()]) == []
+    assert drafts.validate({"not": "a list"})
+    assert drafts.validate([{"id": 1}])
+    bad = _draft()
+    bad["squads"] = {"11": [1, 2, 3]}
+    assert any("15 player ids" in e for e in drafts.validate([bad]))
+    assert any("share an id" in e for e in drafts.validate([_draft(), _draft()]))

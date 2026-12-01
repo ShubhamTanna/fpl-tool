@@ -22,7 +22,7 @@ class Rules:
 
 
 def load_rules() -> Rules:
-    boot = fpl_api.bootstrap()
+    boot = fpl_api.game_rules()
     r, types = boot["game_settings"], boot["element_types"]
     short = "singular_name_short"
     return Rules(

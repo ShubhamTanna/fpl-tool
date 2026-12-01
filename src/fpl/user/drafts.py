@@ -51,6 +51,33 @@ def remaining(draft: dict) -> int:
     return draft["budget"] - spent(draft)
 
 
+REQUIRED = {"id": int, "name": str, "start_gw": int, "budget": int, "prices": dict, "squads": dict}
+
+
+def validate(drafts) -> list[str]:
+    """Problems with an uploaded drafts file (empty list = fine). Checks shape, not football rules."""
+    if not isinstance(drafts, list):
+        return ["a drafts file holds a list of drafts"]
+    errs = []
+    for k, d in enumerate(drafts, 1):
+        if not isinstance(d, dict):
+            errs.append(f"item {k} is not a draft")
+            continue
+        for key, kind in REQUIRED.items():
+            if not isinstance(d.get(key), kind) or isinstance(d.get(key), bool):
+                errs.append(f"draft {k} has no valid '{key}'")
+        squads = d.get("squads") if isinstance(d.get("squads"), dict) else {}
+        for gw, squad in squads.items():
+            if not str(gw).isdigit() or not isinstance(squad, list) or len(squad) != 15 \
+                    or not all(isinstance(i, int) for i in squad):
+                errs.append(f"draft {k} has a squad for '{gw}' that is not 15 player ids")
+            elif any(str(i) not in d.get("prices", {}) for i in squad):
+                errs.append(f"draft {k} is missing prices for some players")
+    if len({d.get("id") for d in drafts if isinstance(d, dict)}) != len(drafts):
+        errs.append("two drafts share an id")
+    return errs
+
+
 def check_draft(squad: list[int], cost: int, budget: int, players: pd.DataFrame, rules: Rules) -> list[str]:
     """Squad size, positions, 3-per-club (the optimizer's independent checker) and budget."""
     errs = check_squad(squad, players, rules)

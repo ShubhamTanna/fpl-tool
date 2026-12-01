@@ -14,7 +14,7 @@ DC_THRESHOLD = {"GKP": np.inf, "DEF": 10, "MID": 12, "FWD": 12}
 
 
 def load_scoring() -> dict:
-    return fpl_api.bootstrap()["game_config"]["scoring"]
+    return fpl_api.game_rules()["scoring"]
 
 
 def actual_points(df: pd.DataFrame, s: dict) -> pd.Series:

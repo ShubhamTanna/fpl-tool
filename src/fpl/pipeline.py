@@ -1,4 +1,11 @@
-"""Rebuild everything the app reads: data tables, projections, ticker, signals, history."""
+"""Rebuild everything the app reads: data tables, projections, ticker, signals, history.
+
+data/processed/data_built_at.json records when the data was last rebuilt and which gameweeks
+it covers; the app shows it as "Data updated".
+"""
+import json
+from datetime import datetime, timezone
+
 import pandas as pd
 
 from .ingest import fpl_api
@@ -12,6 +19,23 @@ from .model.xp import project
 TABLES = ["teams", "players", "fixtures", "events", "player_gw", "player_seasons"]
 FOREVER = 24 * 365 * 10
 TICKER_GWS = 6
+META = PROCESSED_DIR / "data_built_at.json"
+
+
+def read_meta() -> dict:
+    return json.loads(META.read_text()) if META.exists() else {}
+
+
+def write_meta(**fields) -> dict:
+    """Update data_built_at.json: the given fields plus the current time as built_at (UTC)."""
+    meta = {**read_meta(), **fields, "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    META.write_text(json.dumps(meta, indent=1, sort_keys=True))
+    return meta
+
+
+def last_finished_gw() -> int:
+    ev = pd.read_parquet(PROCESSED_DIR / "events.parquet")
+    return int(ev.loc[ev.finished, "gw"].max())
 
 
 def load_tables() -> dict[str, pd.DataFrame]:
@@ -50,13 +74,16 @@ def refresh(progress=None) -> dict:
     """
     full = new_matches_played()
     tables = build_all(max_age_hours=0, history_max_age_hours=0 if full else FOREVER, progress=progress)
-    return {**rebuild_derived(tables), "full_history": full}
+    fpl_api.save_game_rules(fpl_api.bootstrap())
+    info = {**rebuild_derived(tables), "full_history": full}
+    write_meta(data_gw=last_finished_gw())
+    return info
 
 
 def rebuild_template(n: int = 1000, progress=None) -> int:
     """Re-scan the top `n` overall managers' squads for the last finished gameweek (one request
     per manager, about a second each). Returns the number of managers scanned."""
-    from .insights.template import fetch_picks, template_table, top_entries
+    from .insights.template import anonymise, fetch_picks, template_table, top_entries
     players, events = (pd.read_parquet(PROCESSED_DIR / f"{x}.parquet") for x in ("players", "events"))
     gw = int(events.loc[events.finished, "gw"].max())
     entries = top_entries(n, gw)
@@ -65,7 +92,8 @@ def rebuild_template(n: int = 1000, progress=None) -> int:
         rows.append(fetch_picks(entries[k:k + 25], gw, log_every=10 ** 9))
         if progress:
             progress(min(k + 25, len(entries)), len(entries))
-    picks = pd.concat(rows, ignore_index=True)
+    picks = anonymise(pd.concat(rows, ignore_index=True))
     picks.to_parquet(PROCESSED_DIR / "top_picks.parquet", index=False)
     template_table(picks, players).to_parquet(PROCESSED_DIR / "template.parquet", index=False)
+    write_meta(template_gw=gw)
     return picks.entry.nunique()

@@ -1,5 +1,7 @@
 """FPL API fetchers (all cached through cache.fetch_json)."""
-from .cache import fetch_json
+import json
+
+from .cache import PROCESSED_DIR, fetch_json
 
 BASE = "https://fantasy.premierleague.com/api/"
 
@@ -18,3 +20,24 @@ def element_summary(player_id: int, max_age_hours: float = 24.0) -> dict:
         f"{BASE}element-summary/{player_id}/",
         max_age_hours,
     )
+
+
+RULES_SNAPSHOT = PROCESSED_DIR / "game_rules.json"
+
+
+def save_game_rules(boot: dict) -> None:
+    """Keep the scoring and squad rules from bootstrap-static on disk, so the app can start
+    without reaching FPL. The data pipeline rewrites this file on every refresh."""
+    keep = {"scoring": boot["game_config"]["scoring"], "game_settings": boot["game_settings"],
+            "element_types": boot["element_types"]}
+    RULES_SNAPSHOT.write_text(json.dumps(keep, indent=1, sort_keys=True))
+
+
+def game_rules() -> dict:
+    """Scoring ("scoring"), squad rules ("game_settings") and positions ("element_types"), as FPL
+    publishes them: from the snapshot the pipeline wrote, or live from FPL if there is none."""
+    if RULES_SNAPSHOT.exists():
+        return json.loads(RULES_SNAPSHOT.read_text())
+    boot = bootstrap()
+    return {"scoring": boot["game_config"]["scoring"], "game_settings": boot["game_settings"],
+            "element_types": boot["element_types"]}

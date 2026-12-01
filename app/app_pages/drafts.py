@@ -6,19 +6,19 @@ import streamlit as st
 import common as c
 import viz
 from fpl.user import drafts as dr
-from fpl.user import store
 
 HORIZON = 5
 
 st.title("Drafts")
-st.caption("Squads you are considering, kept apart from your real team. Stored on this computer only "
-           "(data/user/, never committed).")
+st.caption("Squads you are considering, kept apart from your real team.")
+c.storage_note()
+c.require_team()
 
 stamp, r = c.data_stamp(), c.rules()
 players, p, nm = c.table("players"), c.table("players").set_index("player_id"), c.names()
 gws5 = c.gameweeks()[:HORIZON]
 xp5 = c.xp_grid(gws5).sum(axis=1)
-all_drafts = store.load("drafts", [])
+all_drafts = c.user_store().load("drafts", [])
 
 with st.expander("New draft", expanded=not all_drafts):
     with st.form("new_draft", clear_on_submit=True):
@@ -35,7 +35,7 @@ with st.expander("New draft", expanded=not all_drafts):
                 st.error("Give the draft a name.")
             else:
                 if source == "Squad builder":
-                    res, errs = c.run_squad(b_horizon, round(b_budget * 10))
+                    res, errs = c.run_squad(b_horizon, round(b_budget * 10), stamp)
                     squad, prices, budget = res["squad"], p.now_cost.to_dict(), round(b_budget * 10)
                 else:
                     team = c.my_team(stamp)
@@ -47,11 +47,12 @@ with st.expander("New draft", expanded=not all_drafts):
                 else:
                     all_drafts.append(dr.new_draft(all_drafts, name.strip(), start, note, squad, prices, budget, source,
                                                    created_gw=c.next_gw()))
-                    store.save("drafts", all_drafts)
+                    c.user_store().save("drafts", all_drafts)
                     st.rerun()
 
 if not all_drafts:
-    st.info("No drafts yet. Create one above.")
+    st.info("No drafts yet. Create one above, or upload a file you downloaded before.")
+    c.download_upload("drafts", dr.validate, "drafts")
     st.stop()
 
 by_id = {d["id"]: d for d in all_drafts}
@@ -68,7 +69,7 @@ squad = dr.current_squad(draft)
 
 
 def save_draft(new: dict) -> None:
-    store.save("drafts", [new if d["id"] == new["id"] else d for d in all_drafts])
+    c.user_store().save("drafts", [new if d["id"] == new["id"] else d for d in all_drafts])
     st.rerun()
 
 
@@ -143,7 +144,7 @@ with st.expander("Rename, edit note or delete"):
                         "start_gw": int(new_start), "squads": squads})
     sure = st.checkbox("I want to delete this draft", key=f"sure_{pick}")
     if st.button("Delete draft", disabled=not sure):
-        store.save("drafts", [d for d in all_drafts if d["id"] != pick])
+        c.user_store().save("drafts", [d for d in all_drafts if d["id"] != pick])
         st.rerun()
 
 st.subheader("Compare with my team")
@@ -218,4 +219,5 @@ if chosen:
                "Differences and running totals use the same-method score. A draft marked 'uses hindsight' was "
                "given a start gameweek that had already been played, so its past score is not a fair test.")
 
-st.download_button("Export drafts and boosts (zip)", store.export_zip(), "fpl-user-data.zip", "application/zip")
+st.subheader("Keep your drafts")
+c.download_upload("drafts", dr.validate, "drafts")

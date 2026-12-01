@@ -24,7 +24,9 @@ def top_entries(n: int, gw: int) -> list[int]:
 
 
 def fetch_picks(entries: list[int], gw: int, log_every: int = 100) -> pd.DataFrame:
-    """One row per manager per squad player for gameweek `gw`."""
+    """One row per manager per squad player for gameweek `gw`.
+
+    `entry` is the manager's FPL team ID. Use anonymise() before saving anything that is committed."""
     rows = []
     for k, e in enumerate(entries, 1):
         data = fetch_json(f"top/gw{gw}/picks_{e}", f"{BASE}entry/{e}/event/{gw}/picks/", FOREVER)
@@ -35,6 +37,13 @@ def fetch_picks(entries: list[int], gw: int, log_every: int = 100) -> pd.DataFra
         if k % log_every == 0:
             print(f"  picks {k}/{len(entries)}", flush=True)
     return pd.DataFrame(rows)
+
+
+def anonymise(picks: pd.DataFrame) -> pd.DataFrame:
+    """Replace each manager's FPL team ID with a running number (1, 2, ...) so the stored table
+    holds no team IDs. Counts, captaincy and chips are unchanged."""
+    order = {e: k for k, e in enumerate(pd.unique(picks.entry), 1)}
+    return picks.assign(entry=picks.entry.map(order))
 
 
 def template_table(picks: pd.DataFrame, players: pd.DataFrame) -> pd.DataFrame:

@@ -11,7 +11,9 @@ st.title("Player")
 stamp = c.data_stamp()
 players, proj, nm, lab = c.table("players"), c.proj(), c.names(), c.labels()
 if "player_pick" not in st.session_state:
-    st.session_state.player_pick = [c.my_team(stamp)["squad"][0]]
+    team = c.team_or_none()
+    st.session_state.player_pick = [team["squad"][0] if team else
+                                    int(players.sort_values("total_points").player_id.iloc[-1])]
 order = players.sort_values("total_points", ascending=False).player_id.tolist()
 ids = st.multiselect("Players (pick 1 for the full page, 2 to 4 to compare; type to search)", order,
                      format_func=lab.get, max_selections=4, key="player_pick")

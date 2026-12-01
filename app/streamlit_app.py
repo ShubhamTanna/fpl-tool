@@ -1,6 +1,6 @@
-"""FPL Tool - Shubham's personal FPL app. Run from the project root:
+"""FPL Tool: expected points, transfer plans and drafts for any Fantasy Premier League team.
 
-    .venv/bin/streamlit run app/streamlit_app.py
+Run from the project root:  .venv/bin/streamlit run app/streamlit_app.py
 """
 import streamlit as st
 
@@ -26,4 +26,5 @@ pages = [
     st.Page("app_pages/model_lab.py", title="Model lab", url_path="model-lab"),
 ]
 nav = st.navigation(pages, position="top")
+common.team_box()
 nav.run()

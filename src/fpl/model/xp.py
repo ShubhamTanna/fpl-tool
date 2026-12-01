@@ -230,7 +230,7 @@ def project(tables: dict, as_of_gw: int | None = None, horizon: int = 8,
     `scoring` and `dc_threshold` default to this season's rules; the backtest passes
     the rules of the season it is replaying.
 
-    boosts: Shubham's manual overrides, each {"player_id", "type", "value", "start_gw", "end_gw"}.
+    boosts: the user's manual overrides, each {"player_id", "type", "value", "start_gw", "end_gw"}.
       type "output"  multiplies the player's goal and assist points by `value`
       type "minutes" replaces his chance of starting with `value` (0 to 1)
     A boost applies to gameweeks start_gw..end_gw. Boosted rows are marked in the `boosted` column.

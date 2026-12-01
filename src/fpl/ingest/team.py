@@ -2,6 +2,7 @@
 import math
 
 import pandas as pd
+import requests
 
 from .cache import fetch_json
 from .fpl_api import BASE
@@ -81,6 +82,28 @@ def load_team(team_id: int, players: pd.DataFrame, player_gw: pd.DataFrame, as_o
     gw = as_of_gw - 1 if chips.get(as_of_gw) == "freehit" else as_of_gw
     picks = {gw: _get(team_id, f"picks_gw{gw}", f"event/{gw}/picks/", max_age_hours)}
     return build_team(entry, history, transfers, picks, players, player_gw, as_of_gw, sell_fee, max_free_transfers)
+
+
+def describe_fpl_error(exc: Exception, team_id: int, gw: int | None = None) -> str:
+    """A plain message for a failed team load, for showing in the app."""
+    if isinstance(exc, requests.HTTPError) and exc.response is not None:
+        status, url = exc.response.status_code, exc.response.url or ""
+        if status == 404 and "/event/" in url:
+            return (f"Team {team_id} has no squad for GW{gw}." if gw else f"Team {team_id} has no squad yet.") \
+                + " It may have joined after that gameweek."
+        if status == 404:
+            return f"No FPL team with ID {team_id}. Check the number in the address of your Points page."
+        if status == 503:
+            return "FPL is updating (this happens around each deadline). Try again in a few minutes."
+        if status in (403, 429):
+            return (f"FPL refused the request from this server (status {status}). The pages that need no "
+                    "team ID still work.")
+        return f"FPL returned an error (status {status}). Try again later."
+    if isinstance(exc, (requests.ConnectionError, requests.Timeout)):
+        return "FPL could not be reached. The pages that need no team ID still work."
+    if isinstance(exc, (KeyError, ValueError, TypeError)):
+        return f"FPL sent data for team {team_id} in a form this app does not understand."
+    return f"Could not load team {team_id}: {exc}"
 
 
 def picks_history(team_id: int, gws: list[int]) -> dict[int, dict]:

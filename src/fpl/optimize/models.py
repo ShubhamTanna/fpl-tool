@@ -15,7 +15,7 @@ BENCH_OUTFIELD = 0.10  # a bench outfielder is worth 10% of his xP (chance he is
 BENCH_GKP = 0.02       # the reserve keeper almost never plays
 FT_VALUE = 1.0         # points credited per free transfer left unused at the end of the plan
 # A transfer is suggested only if it adds more than this many xP over the horizon (later weeks
-# weighted down). Chosen for Shubham's rule "pick well, roll transfers". The backtest
+# weighted down). Chosen for the rule "pick well, roll transfers". The backtest
 # (scripts/backtest_threshold.py) could not separate values from 0 to 6: season totals moved
 # by less than the season-to-season noise, so this is a judgement call, not a fitted value.
 MIN_GAIN = 2.0

@@ -1,4 +1,4 @@
-"""My team: transfer plan, XI, bench and captain for Shubham's own team."""
+"""My team: transfer plan, XI, bench and captain for the entered team."""
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -11,11 +11,11 @@ from fpl.optimize.models import MIN_GAIN, plan_transfers
 
 
 @st.cache_data(show_spinner=False)
-def run_plan(stamp: float, horizon: int, ft_override: int | None, min_gain: float,
+def run_plan(stamp: str, tid: int, horizon: int, ft_override: int | None, min_gain: float,
              lock: tuple, ban: tuple, max_transfers: int | None):
     r, players, proj = c.rules(), c.table("players"), c.proj()
     gws = c.gameweeks()[:horizon]
-    team = dict(c.my_team(stamp))
+    team = dict(c.my_team())
     if ft_override is not None:
         team["free_transfers"] = ft_override
     plan = plan_transfers(team, proj, players, r, gws, min_gain=min_gain, lock=list(lock), ban=list(ban),
@@ -26,12 +26,12 @@ def run_plan(stamp: float, horizon: int, ft_override: int | None, min_gain: floa
 
 
 st.title("My team")
+base_team = c.require_team()
 head = st.container(horizontal=True, vertical_alignment="bottom")
-head.caption(f"{c.deadline_text()}. Data last built "
-             f"{pd.Timestamp(c.data_stamp(), unit='s', tz='UTC').tz_convert(c.IST):%a %d %b, %H:%M} IST.")
-rescan = head.checkbox("Also re-scan top 1,000", help="Re-reads the squads of the top 1,000 managers for the "
+head.caption(c.deadline_text() + ".")
+rescan = False if c.is_public() else head.checkbox("Also re-scan top 1,000", help="Re-reads the squads of the top 1,000 managers for the "
                        "ownership columns. One request per manager: about 17 minutes.")
-if head.button("Refresh data", help="Fetches prices, injury news and fixtures, then rebuilds projections. "
+if not c.is_public() and head.button("Refresh data", help="Fetches prices, injury news and fixtures, then rebuilds projections. "
                                     "After a gameweek it also re-reads every player's match history, "
                                     "which takes about 12 minutes at one request per second."):
     with st.status("Refreshing data...", expanded=True) as status:
@@ -46,11 +46,6 @@ if head.button("Refresh data", help="Fetches prices, injury news and fixtures, t
     st.rerun()
 
 stamp = c.data_stamp()
-try:
-    base_team = c.my_team(stamp)
-except Exception as e:  # .env missing, FPL API down
-    st.error(f"Could not load your team: {e}")
-    st.stop()
 
 lab, p, proj = c.labels(), c.table("players").set_index("player_id"), c.proj()
 with st.form("plan_controls"):
@@ -68,7 +63,7 @@ with st.form("plan_controls"):
     st.form_submit_button("Update plan", type="primary")
 
 with st.spinner("Solving..."):
-    team, plan, hold, errs = run_plan(stamp, horizon, None if ft_choice == "Work it out" else ft_choice,
+    team, plan, hold, errs = run_plan(stamp, c.current_team_id(), horizon, None if ft_choice == "Work it out" else ft_choice,
                                       min_gain, tuple(lock), tuple(ban), None if max_tr == "No limit" else max_tr)
 r, nm = c.rules(), c.names()
 gws = [x["gw"] for x in plan["gws"]]

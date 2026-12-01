@@ -8,7 +8,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from fpl.insights.template import fetch_picks, template_table, top_entries  # noqa: E402
+from fpl.insights.template import anonymise, fetch_picks, template_table, top_entries  # noqa: E402
 
 P = ROOT / "data" / "processed"
 
@@ -19,7 +19,7 @@ if __name__ == "__main__":
     players, events = pd.read_parquet(P / "players.parquet"), pd.read_parquet(P / "events.parquet")
     gw = int(events.loc[events.finished, "gw"].max())
     entries = top_entries(a.n, gw)
-    picks = fetch_picks(entries, gw)
+    picks = anonymise(fetch_picks(entries, gw))
     picks.to_parquet(P / "top_picks.parquet", index=False)
     table = template_table(picks, players)
     table.to_parquet(P / "template.parquet", index=False)

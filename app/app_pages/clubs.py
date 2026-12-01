@@ -19,7 +19,8 @@ players, pg, proj, nm = c.table("players"), c.table("player_gw"), c.proj(), c.na
 teams = c.table("teams").set_index("team_id")
 short = teams.short_name
 p = players.set_index("player_id")
-mine = sorted(set(p.team[c.my_team(stamp)["squad"]]))
+team = c.team_or_none()
+mine = sorted(set(p.team[team["squad"]])) if team else []
 
 r = fit_ratings(pg, DIALS.team_half_life, DIALS.team_prior_matches)
 rt = pd.DataFrame({"team": short, "attack": r["attack"], "defence": r["defence"]}).dropna()

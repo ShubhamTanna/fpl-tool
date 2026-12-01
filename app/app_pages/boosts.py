@@ -1,4 +1,4 @@
-"""Boosts: Shubham's manual adjustments, logged and later scored against what happened."""
+"""Boosts: the user's manual adjustments, logged and later scored against what happened."""
 import json
 
 import pandas as pd
@@ -7,7 +7,6 @@ import streamlit as st
 import common as c
 from fpl.model.xp import project
 from fpl.user import boosts as bo
-from fpl.user import store
 
 st.title("Boosts")
 st.caption("Your own adjustment to a player's projection, for what the data cannot see (eye test, new manager, "
@@ -16,7 +15,8 @@ st.caption("Your own adjustment to a player's projection, for what the data cann
 stamp, nxt = c.data_stamp(), c.next_gw()
 players, lab = c.table("players"), c.labels()
 raw = c.table("players").set_index("player_id").web_name
-log = store.load("boosts", [])
+c.storage_note()
+log = c.user_store().load("boosts", [])
 done = c.finished_gws()
 
 with st.form("new_boost", clear_on_submit=True):
@@ -37,7 +37,7 @@ with st.form("new_boost", clear_on_submit=True):
         if errs:
             st.error("; ".join(errs))
         else:
-            store.save("boosts", log)
+            c.user_store().save("boosts", log)
             st.rerun()
 
 
@@ -62,7 +62,7 @@ if live:
     which = a.selectbox("Cancel a boost", [b["id"] for b in live], format_func=lambda i: next(
         f"{b['web_name']}: {describe(b)}, GW{b['start_gw']}-{b['end_gw']}" for b in live if b["id"] == i))
     if b_.button("Cancel boost"):
-        store.save("boosts", bo.cancel(log, which, max(done)))
+        c.user_store().save("boosts", bo.cancel(log, which, max(done)))
         st.rerun()
 else:
     st.write("No boosts in force.")
@@ -111,4 +111,5 @@ if log:
                          for b in reversed(log)]))
 else:
     st.write("Nothing logged yet.")
-st.download_button("Export drafts and boosts (zip)", store.export_zip(), "fpl-user-data.zip", "application/zip")
+st.subheader("Keep your boosts")
+c.download_upload("boosts", bo.validate, "boosts")

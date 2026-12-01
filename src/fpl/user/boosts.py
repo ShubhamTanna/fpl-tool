@@ -1,4 +1,4 @@
-"""Manual boosts: Shubham's own adjustments to a player's projection (eye test, new manager).
+"""Manual boosts: the user's own adjustments to a player's projection (eye test, new manager).
 
 Two types:
   output   multiplies the player's goal and assist points (1.2 = 20% more)
@@ -10,6 +10,32 @@ end gameweek short and stamps it. Once a boost has ended it is scored against ac
 from datetime import datetime, timezone
 
 TYPES = {"output": (0.1, 3.0), "minutes": (0.0, 1.0)}   # allowed range of `value`
+
+
+FIELDS = {"id": int, "player_id": int, "web_name": str, "type": str, "value": (int, float), "start_gw": int,
+          "end_gw": int, "reason": str, "created_at": str}
+
+
+def validate(boosts) -> list[str]:
+    """Problems with an uploaded boosts file (empty list = fine)."""
+    if not isinstance(boosts, list):
+        return ["a boosts file holds a list of boosts"]
+    errs = []
+    for k, b in enumerate(boosts, 1):
+        if not isinstance(b, dict):
+            errs.append(f"item {k} is not a boost")
+            continue
+        for key, kind in FIELDS.items():
+            if not isinstance(b.get(key), kind) or isinstance(b.get(key), bool):
+                errs.append(f"boost {k} has no valid '{key}'")
+        if b.get("type") in TYPES and isinstance(b.get("value"), (int, float)):
+            lo, hi = TYPES[b["type"]]
+            if not lo <= b["value"] <= hi:
+                errs.append(f"boost {k} has a value outside {lo}-{hi}")
+        elif "type" in b:
+            errs.append(f"boost {k} has an unknown type")
+        b.setdefault("cancelled_at", None)
+    return errs
 
 
 def _now() -> str:
