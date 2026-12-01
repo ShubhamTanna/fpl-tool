@@ -1,0 +1,62 @@
+# Rebuilds the data the hosted app reads, once a day and on demand (Actions tab > Refresh data > Run workflow).
+# Quick days take a few minutes. The day after a gameweek finishes it re-reads every player's match
+# history and re-scans the top 1,000 managers at one request per second: about half an hour.
+# Only data/processed/ and data/manual/ are committed, and only when they changed.
+name: Refresh data
+
+on:
+  schedule:
+    - cron: "30 4 * * *"      # 04:30 UTC = 10:00 IST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      # Raw FPL responses from earlier runs, so a quick day does not re-download every player.
+      - name: Restore raw response cache
+        uses: actions/cache/restore@v4
+        with:
+          path: data/raw
+          key: raw-${{ github.run_id }}
+          restore-keys: raw-
+
+      - name: Refresh data
+        run: python scripts/scheduled_refresh.py
+
+      - name: Save raw response cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/raw
+          key: raw-${{ github.run_id }}
+
+      - name: Commit changed data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/processed data/manual
+          if git diff --cached --quiet; then
+            echo "No data changes."
+          else
+            git commit -m "Data refresh $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push
+          fi
