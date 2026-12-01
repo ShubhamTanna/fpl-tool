@@ -1,7 +1,7 @@
 {
  "element_types": [
   {
-   "element_count": 75,
+   "element_count": 76,
    "id": 1,
    "plural_name": "Goalkeepers",
    "plural_name_short": "GKP",
@@ -33,7 +33,7 @@
    "ui_shirt_specific": false
   },
   {
-   "element_count": 299,
+   "element_count": 301,
    "id": 3,
    "plural_name": "Midfielders",
    "plural_name_short": "MID",

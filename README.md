@@ -1,48 +1,141 @@
 # FPL Tool
 
-Personal Fantasy Premier League tool for one team. Local only.
+Expected points, transfer plans and draft squads for any Fantasy Premier League team, built only from free data.
+Enter your FPL team ID and it projects every player for the next eight gameweeks, plans your transfers with an optimizer, and backtests its own projections on past seasons.
 
-## Setup
+**Hosted app:** _link to come once deployed on Streamlit Community Cloud_
+
+![Projections: top 20 per position, split by where the points come from](docs/projections.png)
+
+| | |
+|---|---|
+| ![Scout: chances against returns](docs/scout.png) | ![Player page](docs/player.png) |
+| ![Clubs: attack against defence](docs/clubs.png) | ![Model lab: backtest](docs/model-lab.png) |
+
+Not affiliated with the Premier League or Fantasy Premier League. Clubs are shown as colour chips with their three-letter code; no crests or logos are used.
+
+## What it does
+
+| Page | Needs a team ID | What it answers |
+|---|---|---|
+| My team | yes | Which transfers to make over the next 1-5 gameweeks, and the XI, bench and captain each week. Lock, ban, a cap on transfers per week, and a minimum gain per transfer. |
+| Drafts | yes | How alternative squads would compare with yours, scored the same way, actual points so far and projected points ahead. |
+| Player | no | Everything on one player, or 2 to 4 side by side: match log, per-90 rates, percentiles in his position, xP by part. |
+| Boosts | no | Your own adjustment to a player (more goals, surer minutes), applied everywhere and scored once it ends. |
+| Scout | no | Underperformers, rising minutes, value, differentials, fixture swings. |
+| Clubs | no | Attack and defence ratings, form in xG, each club's players. |
+| Projections | no | xP for every player, split into its nine parts. |
+| Model lab | no | How the projections did on past seasons. |
+
+Your team ID is the number after `/entry/` in the address of your Points page on the FPL site. It stays in the page address (`?team=<id>`) so you can bookmark your view. On the hosted app, drafts and boosts are kept only in your browser tab; use Download and Upload to keep them between visits.
+
+## How expected points (xP) are built
+
+Each player's xP for a fixture is the sum of nine parts, each estimated on its own and scored with the points FPL publishes in its game settings. A double gameweek adds both fixtures; a blank scores zero.
+
+1. **Appearance.** The chance he starts, comes on, and plays 60 minutes, from his recent matches with the latest weighing most (half-life 3 matches), times FPL's injury flag. An injury with no return date keeps FPL's chance flat rather than assuming a recovery.
+2. **Goals.** His xG per 90, mixed with last season's rate (itself pulled toward the position average), times how much easier or harder this opponent is than his club's average fixture, times the league's goals per xG.
+3. **Assists.** The same method on xA, scaled by the league's FPL assists per xA, because FPL credits more assists than xA counts.
+4. **Clean sheet.** Team ratings give the expected goals each club scores and concedes in each fixture; the chance of conceding none follows from a Poisson distribution.
+5. **Goals conceded.** The same expected goals against, as the expected number of 2-goal steps conceded.
+6. **Saves.** A goalkeeper's saves per 90, scaled by how many chances the opponent creates, in steps of three.
+7. **Defensive contribution.** His defensive actions per 90 and the chance of reaching the threshold (10 for defenders, 12 for midfielders and forwards). The count varies more than a Poisson distribution allows, so a negative binomial is used, and a full 90 is treated apart from an early substitution.
+8. **Bonus.** His bonus points per 90 from this season and last.
+9. **Cards.** His yellow and red cards per 90, as negative points.
+
+Team ratings come from xG for and against, recent matches weighing more and pulled toward league average because a season starts with few matches. Every tunable number lives in `src/fpl/model/dials.py` and changes only through the backtest.
+
+## How the optimizer works
+
+The squad builder and transfer planner are mixed-integer linear programs (PuLP with the HiGHS solver). They choose yes/no decisions (own a player, start him, captain him, buy, sell) to maximise xP under the game's rules: budget, 2/5/5/3 positions, at most three per club, a valid formation, free transfers that roll over up to five, and 4 points per extra transfer. Later gameweeks count 10% less each, bench players count a little, and every transfer must add more than a minimum gain (default 2 xP over the plan) so the planner rolls transfers instead of chasing small edges. Selling prices follow FPL's rule: purchase price plus half of any rise, rounded down. A separate rule checker replays every plan and squad and fails it if any rule is broken.
+
+## Backtest
+
+Each past gameweek is projected using only the matches before it, then compared with what happened. Dials were tuned on 2023-24 and 2024-25, accepted or rejected on 2025-26, and the current season was never used for tuning. Of nine trials, two were accepted, both for defensive contribution. Injury flags from past gameweeks are not published, so regular starters are over-projected in every replay.
+
+| Season | Role | Player-gameweeks | RMSE | Correlation, players who played: model | Same: points per game | Best XI points per GW: model | Same: points per game |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 2023-24 | tune | 28,084 | 1.963 | 0.338 | 0.245 | 65.8 | 56.5 |
+| 2024-25 | tune | 26,303 | 1.935 | 0.356 | 0.283 | 68.6 | 59.1 |
+| 2025-26 | hold-out | 28,648 | 1.952 | 0.295 | 0.223 | 60.4 | 52.6 |
+| 2026-27 (GW2-10) | live | 5,952 | 2.074 | 0.308 | 0.241 | 60.2 | 48.4 |
+
+"Best XI" is the actual points of the eleven players each method ranks highest (valid formation, captain doubled, no budget), averaged per gameweek. Points per game is the naive baseline: each player's average so far.
+
+Calibration across the three past seasons (83,035 player-gameweeks):
+
+| xP bucket | Player-gameweeks | Average xP | Average actual |
+|---|---:|---:|---:|
+| <1 | 48,746 | 0.14 | 0.19 |
+| 1-2 | 11,526 | 1.49 | 1.45 |
+| 2-3 | 11,549 | 2.50 | 2.32 |
+| 3-4 | 8,075 | 3.42 | 3.33 |
+| 4-5 | 2,263 | 4.37 | 4.13 |
+| 5-6 | 519 | 5.42 | 5.34 |
+| 6+ | 357 | 7.22 | 7.60 |
+
+| Part | Projected points | Actual points | Projected / actual |
+|---|---:|---:|---:|
+| Appearance | 56,083 | 56,388 | 0.99 |
+| Goals | 15,817 | 15,463 | 1.02 |
+| Assists | 8,802 | 8,781 | 1.00 |
+| Clean sheet | 14,081 | 13,161 | 1.07 |
+| Goals conceded | -5,239 | -5,700 | 0.92 |
+| Saves | 1,396 | 1,491 | 0.94 |
+| Defensive contribution | 2,451 | 2,784 | 0.88 |
+| Bonus | 7,330 | 7,060 | 1.04 |
+| Cards | -4,893 | -4,903 | 1.00 |
+
+Defensive contribution only exists from 2025-26, so its row covers that season alone. The full record, including every trial, is on the Model lab page and in `data/processed/`.
+
+## Data
+
+- **FPL API** (`fantasy.premierleague.com/api`): players, fixtures, every player's match history, rules and scoring, the entered team, and the top 1,000 overall managers' squads. Requests are cached and spaced at least one second apart.
+- **Past seasons** from [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League) for the backtest, matched across seasons by FPL's player `code`.
+
+Not used: betting odds (would sharpen team goal expectations; needs an API key), and Understat (offline when this was built). The top-1,000 manager squads are stored without their team IDs.
+
+## Known limits
+
+- Projections rest on few matches early in a season; small differences between players are noise.
+- The model beats points per game in every season tested, but by a modest margin: correlation 0.30-0.36 against 0.22-0.28.
+- Selling prices and the free-transfer count are not published by FPL; the app derives both and they can be off.
+- Past injury flags are not available, so backtests cannot test the injury handling.
+- FPL may refuse requests from some cloud servers. If it does, the pages that need a team ID show a message; the rest still work.
+- The scout rules and optimizer weights are judgement calls that have not been backtested.
+
+## Run it locally
+
+Python 3.12 or newer.
 
 ```
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-cp .env.example .env      # then set FPL_TEAM_ID
-```
-
-## Run the app
-
-From the project root:
-
-```
 .venv/bin/streamlit run app/streamlit_app.py
 ```
 
-Pages: My team, Drafts, Player, Boosts, Scout, Clubs, Projections, Model lab. The Refresh data button on My team
-fetches new FPL data and rebuilds the projections. Drafts and boosts are stored in `data/user/` (not committed);
-use the export button on Drafts or Boosts for a backup.
+Optional: copy `.env.example` to `.env` and set `FPL_TEAM_ID` to pre-fill the team ID box. Locally, drafts and boosts are saved in `data/user/` (not committed), and My team has a Refresh data button.
 
-## Rebuild from the command line
+Rebuild from the command line:
 
 ```
-.venv/bin/python scripts/build_data.py          # FPL data tables
-.venv/bin/python scripts/build_projections.py   # projections (no boosts)
-.venv/bin/python scripts/build_insights.py      # ticker and underperformer signal
-.venv/bin/python scripts/build_template.py      # top-1,000 template, about 17 minutes
-.venv/bin/python scripts/plan_team.py --team-id <ID>
-```
-
-## Tests
-
-```
+.venv/bin/python scripts/scheduled_refresh.py   # data, projections, and the top-1,000 scan after a gameweek
+.venv/bin/python scripts/backtest.py            # backtest results
+.venv/bin/python scripts/run_trials.py          # tuning trials and the trial log
 .venv/bin/python -m pytest tests
 ```
 
-## Backtest and tuning (Step 6)
+## Daily refresh
 
-```
-python -c "import sys; sys.path.insert(0,'src'); from fpl.ingest.history import build_history; build_history()"
-python scripts/run_trials.py          # every tuning trial, writes data/processed/trial_log.csv
-python scripts/backtest.py            # before/after results for every season
-python scripts/backtest_threshold.py  # transfer-threshold simulation
-```
+`.github/workflows/refresh-data.yml` runs every day at 10:00 IST and on demand. It runs `scripts/scheduled_refresh.py` with the raw-response cache from earlier runs, so a quiet day makes only a few requests. When new matches have finished it re-reads every player's match history, and once per finished gameweek it re-scans the top 1,000 managers. It commits `data/processed/` and `data/manual/` only if they changed; the hosted app reads them and shows when the data was last updated.
+
+## Settings
+
+| Setting | Where | Effect |
+|---|---|---|
+| `APP_MODE` | Streamlit secrets or environment | `public` on the hosted app: no refresh button, drafts and boosts kept per visitor. Default `local`. |
+| `FPL_TEAM_ID` | `.env`, local only | Pre-fills the team ID box. |
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
