@@ -108,7 +108,15 @@ st.caption(f"One simulated manager per threshold, GW{int(t.gw.min())}-{int(t.gw.
            "are no automatic substitutions. Totals for thresholds 0 to 6 show no pattern, so the default of "
            f"{MIN_GAIN} is a judgement call, not a fitted value.")
 
-st.subheader("Scouting methods")
+st.subheader("Scouting methods (Shubham's methods)")
+st.markdown(
+    "Two rules Shubham Tanna, who built this tool, uses to pick players, written down and tested on three past "
+    "seasons:\n\n"
+    "- **xG underperformer (Shubham's \"Barry\" method).** Buy attackers who create a lot (high xGI per 90) but "
+    "whose goals and assists lag well behind, with secure or rising minutes and low ownership, before the goals, "
+    "price and ownership catch up. Named after Thierno Barry (Everton), owned on this basis since GW1 of 2026-27.\n"
+    "- **Form x zone matchup (Shubham's flank method).** Back an in-form attacker against an opponent that is weak "
+    "on the side he attacks from, for example a right winger against a weak left side.")
 mb = pd.read_csv(c.P / "methods_backtest.csv")
 mb = mb[mb.outcome.str.startswith("points")].copy()
 mb.loc[(mb.method == "Barry") & (mb.baseline == "vs control"), "baseline"] = "vs all secure attackers"

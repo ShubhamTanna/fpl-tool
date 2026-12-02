@@ -317,7 +317,7 @@ Replaces "personal tool, no deploy" from Phase 2. The app is public and hosted o
 - **The app starts from committed files only**: scoring and squad rules come from `data/processed/game_rules.json` (written by the pipeline from bootstrap-static), not a live call.
 - **Daily refresh**: `.github/workflows/refresh-data.yml` runs `scripts/scheduled_refresh.py` at 10:00 IST and commits `data/processed/` and `data/manual/` when they change. Top-1,000 picks are stored with running numbers in place of team IDs.
 - **Python**: tested on 3.12 (what the workflow uses; choose it on Streamlit Cloud) and 3.15 locally. PuLP 4.2 needs 3.12 or newer.
-- Personal wording is removed from the app and docstrings. Git history was not rewritten, so older commits still contain team IDs.
+- Personal wording is removed from the app and docstrings, except the Model lab section "Scouting methods (Shubham's methods)", which names him and describes his two methods (his request, 2 Dec 2026). Git history was not rewritten, so older commits still contain team IDs.
 
 ## Shubham's methods (encode as signals, test later)
 
