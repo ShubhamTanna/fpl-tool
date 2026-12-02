@@ -137,3 +137,39 @@ def percentiles(ids: list[int], players: pd.DataFrame, player_gw: pd.DataFrame) 
                                         if p.minutes[i] > 0 else float("nan")),   # ties share the middle rank
                          "peers": len(peers)})
     return pd.DataFrame(rows)
+
+
+SET_PIECE = {"FromCorner": "Set piece", "SetPiece": "Set piece", "FreeKick": "Set piece",
+             "ThrowInSetPiece": "Set piece", "Penalty": "Penalty"}
+
+
+def shot_rows(pid: int, shots: pd.DataFrame, teams: pd.DataFrame) -> pd.DataFrame:
+    """His FotMob shots this season with a hover label (opponent, round, minute, situation, xG)."""
+    s = shots[(shots.fpl_id == pid) & ~shots.isOwnGoal.fillna(False).astype(bool)].copy()
+    short = teams.set_index("team_id").short_name
+    s["phase"] = s.situation.map(SET_PIECE).fillna("Open play")
+    s["label"] = (s.opp_team_id.map(short).fillna("?") + " (" + s["round"].astype(str) + ")  "
+                  + s["min"].astype(str) + "'  " + s.phase + "  " + s.shotType.fillna("") + "  xG "
+                  + s.expectedGoals.round(2).astype(str) + "  " + s.eventType)
+    return s
+
+
+def shot_profile(pid: int, shots: pd.DataFrame, players: pd.DataFrame) -> pd.DataFrame:
+    """Where his xG comes from, against the average of his position (share of xG, %)."""
+    s = shots[~shots.isOwnGoal.fillna(False).astype(bool)].copy()
+    s["position"] = s.fpl_id.map(players.set_index("player_id").position)
+    s["Channel"] = s.zone.str.capitalize()
+    s["Box"] = s.isFromInsideBox.astype(bool).map({True: "Inside box", False: "Outside box"})
+    s["Phase"] = s.situation.map(SET_PIECE).fillna("Open play")
+    pos = players.set_index("player_id").position.get(pid)
+    rows = []
+    for col, order in (("Channel", ["Right", "Centre", "Left"]), ("Box", ["Inside box", "Outside box"]),
+                       ("Phase", ["Open play", "Set piece", "Penalty"])):
+        mine = s[s.fpl_id == pid].groupby(col).expectedGoals.sum()
+        peer = s[s.position == pos].groupby(col).expectedGoals.sum()
+        for k in order:
+            rows.append({"Where": k, "Shots": int((s[s.fpl_id == pid][col] == k).sum()),
+                         "xG": round(mine.get(k, 0.0), 2),
+                         "His xG %": round(100 * mine.get(k, 0.0) / max(mine.sum(), 1e-9)),
+                         f"{pos} avg %": round(100 * peer.get(k, 0.0) / max(peer.sum(), 1e-9))})
+    return pd.DataFrame(rows)

@@ -1,4 +1,5 @@
 """Shared look: colours, the Plotly template, styled tables, club chips and the pitch view."""
+import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import plotly.io as pio
@@ -176,4 +177,46 @@ def pitch(cards: pd.DataFrame, title: str = "") -> go.Figure:
     fig.update_layout(shapes=shapes, title=title, margin=dict(l=0, r=0, t=30 if title else 5, b=0),
                       xaxis=dict(range=[-1, 101], visible=False, fixedrange=True),
                       yaxis=dict(range=[-26, 102], visible=False, fixedrange=True))
+    return fig
+
+
+# ---------------------------------------------------------------- shot map
+def shot_map(shots: pd.DataFrame, colour: str, title: str = "") -> go.Figure:
+    """The last 40 m of the pitch (shots from further out are drawn on its edge), the goal at the top, as the shooter sees it (his right on the right).
+
+    shots: FotMob rows with x (0-105 toward goal), y (0-68, 0 = attacking team's right touchline),
+    expectedGoals, eventType, situation, minute and a `label` for the hover. Marker area follows xG;
+    goals are filled, other shots hollow.
+    """
+    W, L = 68.0, 105.0
+    line_c = "#3A4654"
+    fig = go.Figure()
+
+    def rect(x0, x1, y0, y1):
+        fig.add_shape(type="rect", x0=x0, x1=x1, y0=y0, y1=y1, line=dict(color=line_c, width=1.5), layer="below")
+
+    TOP = L - 40                                           # show the last 40 m: nearly every shot
+    rect(0, W, TOP, L)
+    rect(W / 2 - 20.16, W / 2 + 20.16, L - 16.5, L)        # penalty box
+    rect(W / 2 - 9.16, W / 2 + 9.16, L - 5.5, L)           # six-yard box
+    fig.add_shape(type="line", x0=W / 2 - 3.66, x1=W / 2 + 3.66, y0=L + 0.6, y1=L + 0.6, line=dict(color=TEXT, width=4))
+    t = np.linspace(np.arccos(5.5 / 9.15), np.pi - np.arccos(5.5 / 9.15), 30)   # arc outside the box
+    fig.add_trace(go.Scatter(x=W / 2 + 9.15 * np.cos(t), y=L - 11 - 9.15 * np.sin(t), mode="lines",
+                             line=dict(color=line_c, width=1.5), hoverinfo="skip", showlegend=False))
+    for x in (W / 3, 2 * W / 3):                                                   # channel guides
+        fig.add_shape(type="line", x0=x, x1=x, y0=TOP, y1=L, line=dict(color=line_c, width=1, dash="dot"), layer="below")
+
+    goal = shots.eventType.eq("Goal")
+    for is_goal, name in ((False, "Shot"), (True, "Goal")):
+        s = shots[goal == is_goal]
+        if s.empty:
+            continue
+        fig.add_trace(go.Scatter(
+            x=W - s.y, y=s.x.clip(lower=TOP + 0.5), mode="markers", name=name, text=s.label,
+            hovertemplate="%{text}<extra></extra>",
+            marker=dict(size=6 + 34 * np.sqrt(s.expectedGoals.fillna(0)), color=colour if is_goal else "rgba(0,0,0,0)",
+                        line=dict(color=colour, width=2), opacity=0.9)))
+    fig.update_layout(title=title, showlegend=True,
+                      xaxis=dict(range=[-1, W + 1], visible=False, scaleanchor="y", scaleratio=1),
+                      yaxis=dict(range=[TOP - 1, L + 2], visible=False))
     return fig

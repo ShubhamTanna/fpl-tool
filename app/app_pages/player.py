@@ -193,6 +193,24 @@ with b:
     else:
         st.write("No past Premier League season on file.")
 
+st.subheader("Shots this season")
+shots = c.table("shots") if (c.P / "shots.parquet").exists() else pd.DataFrame()
+mine = pv.shot_rows(pid, shots, c.table("teams")) if len(shots) else pd.DataFrame()
+if mine.empty:
+    st.write("No shots on file this season.")
+else:
+    a, b = st.columns([1, 1])
+    with a:
+        viz.chart(viz.shot_map(mine, viz.line(p.team), f"{len(mine)} shots, {mine.expectedGoals.sum():.2f} xG, "
+                                                       f"{int(mine.eventType.eq('Goal').sum())} goals"),
+                  "Bigger circle = better chance; filled = goal. Dotted lines split the right, centre and left "
+                  "channels, seen from the shooter.", height=420, key="shotmap")
+    with b:
+        c.show(pv.shot_profile(pid, shots, players), height=318)
+        st.caption("Share of his xG from each part of the pitch and phase of play, against his position's "
+                   "average. Display only: as fixture multipliers, channel, long-shot and set-piece matchups "
+                   "did not improve the backtest (trials 10-12). Shot data: FotMob.")
+
 st.subheader("Ownership and price")
 trend = log.sort_values("GW").drop_duplicates("GW", keep="last")
 tx = [f"GW{g}" for g in trend.GW]
