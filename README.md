@@ -1,16 +1,16 @@
 # FPL Tool
 
-Expected points, transfer plans and draft squads for any Fantasy Premier League team, built only from free data.
-Enter your FPL team ID and it projects every player for the next eight gameweeks, plans your transfers with an optimizer, and backtests its own projections on past seasons.
+Expected points, transfer plans, chip timing and a team grade for any Fantasy Premier League team, built only from free data.
+Enter your FPL team ID and it projects every player for the next eight gameweeks, plans your transfers with an optimizer, and backtests every model change on three past seasons before keeping it.
 
 **Hosted app:** https://tanna-fpl-tool.streamlit.app/
 
-![Projections: top 20 per position, split by where the points come from](docs/projections.png)
+![Home: where to start, with the numbers the tool rests on](docs/home.png)
 
 | | |
 |---|---|
-| ![Scout: chances against returns](docs/scout.png) | ![Player page](docs/player.png) |
-| ![Clubs: attack against defence](docs/clubs.png) | ![Model lab: backtest](docs/model-lab.png) |
+| ![Projections: top 20 per position, split by where the points come from](docs/projections.png) | ![Scout: chances against returns](docs/scout.png) |
+| ![Clubs: attack against defence](docs/clubs.png) | ![Model lab: every backtest and trial](docs/model-lab.png) |
 
 Not affiliated with the Premier League or Fantasy Premier League. Clubs are shown as colour chips with their three-letter code; no crests or logos are used.
 
@@ -21,12 +21,12 @@ Not affiliated with the Premier League or Fantasy Premier League. Clubs are show
 | Home | no | Where to start: a five-step first visit, what each page answers, how the model works, and who built it. |
 | My team | yes | Team grade, which transfers to make over the next 1-5 gameweeks, the XI, bench and captain each week, and when to play each chip. Lock, ban, a cap on transfers per week, and a minimum gain per transfer. |
 | Drafts | yes | How alternative squads would compare with yours, scored the same way, actual points so far and projected points ahead. |
-| Player | no | Everything on one player, or 2 to 4 side by side: match log, per-90 rates, percentiles in his position, xP by part. |
+| Player | no | Everything on one player, or 2 to 4 side by side: match log, shot map, per-90 rates, percentiles in his position, xP by part. |
 | Boosts | no | Your own adjustment to a player (more goals, surer minutes), applied everywhere and scored once it ends. |
 | Scout | no | Underperformers, rising minutes, value, differentials, fixture swings. |
 | Clubs | no | Attack and defence ratings, form in xG, each club's players. |
 | Projections | no | xP for every player, split into its nine parts. |
-| Model lab | no | How the projections did on past seasons. |
+| Model lab | no | How the projections did on past seasons, every trial (kept or not), and the backtest of two scouting methods. |
 
 Your team ID is the number after `/entry/` in the address of your Points page on the FPL site. It stays in the page address (`?team=<id>`) so you can bookmark your view. On the hosted app, drafts and boosts are kept only in your browser tab; use Download and Upload to keep them between visits.
 
@@ -105,6 +105,7 @@ Not used: Understat (offline when this was built). The top-1,000 manager squads 
 - Odds are published only for the coming round, so weeks after it use team ratings alone.
 - Selling prices and the free-transfer count are not published by FPL; the app derives both and they can be off.
 - Past injury flags are not available, so backtests cannot test the injury handling.
+- FotMob has no official API: shot maps are read from its public match pages and stop if it changes their layout (the rest of the tool carries on).
 - FPL may refuse requests from some cloud servers. If it does, the pages that need a team ID show a message; the rest still work.
 - The scout rules and optimizer weights are judgement calls that have not been backtested.
 
@@ -139,6 +140,15 @@ Rebuild from the command line:
 |---|---|---|
 | `APP_MODE` | Streamlit secrets or environment | `public` on the hosted app: no refresh button, drafts and boosts kept per visitor. Default `local`. |
 | `FPL_TEAM_ID` | `.env`, local only | Pre-fills the team ID box. |
+
+## Design
+
+The look follows the design system of [shubhamtanna.in](https://shubhamtanna.in) on a dark ground: Playfair Display headings and figures, Newsreader for reading text, JetBrains Mono for labels, hairline rules, square corners, and red used once per view. Tables keep Roboto because its digits are equal-width. Clubs are colour chips with their three-letter code.
+
+## Built by
+
+Shubham Tanna. A personal project: I play FPL and wanted my decisions to rest on numbers I could check.
+[Portfolio](https://shubhamtanna.in) · [LinkedIn](https://www.linkedin.com/in/shubhamtanna/) · [GitHub](https://github.com/ShubhamTanna)
 
 ## Licence
 
