@@ -3,7 +3,7 @@
 Expected points, transfer plans and draft squads for any Fantasy Premier League team, built only from free data.
 Enter your FPL team ID and it projects every player for the next eight gameweeks, plans your transfers with an optimizer, and backtests its own projections on past seasons.
 
-**Hosted app:** _link to come once deployed on Streamlit Community Cloud_
+**Hosted app:** https://tanna-fpl-tool.streamlit.app/
 
 ![Projections: top 20 per position, split by where the points come from](docs/projections.png)
 
