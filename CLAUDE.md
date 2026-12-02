@@ -27,12 +27,12 @@ Started 16 Nov 2026 (season 2026-27, GW10 current at start).
 4. Quick insights (top-manager template, xG-underperformer signal, attack/defence fixture ticker)
 5. Streamlit app, deployed to Streamlit Community Cloud from the GitHub repo
 
-### v2 (later)
-- Chip planner (Wildcard, Free Hit, Bench Boost, Triple Captain; two of each per season, split GW1-19 / GW20-38)
-- Odds-calibrated team goal expectations and clean-sheet probabilities
-- Flank-matchup signal (see "Shubham's methods")
-- Team grade
-- Backtest of Shubham's methods on past seasons
+### v2 (all built 2 Dec 2026; results under "v2 ..." headings in Phase 2)
+- Chip planner: built
+- Odds-calibrated team goal expectations: built (football-data.co.uk, no key), accepted at weight 0.75
+- Flank-matchup signal: tested as a fixture multiplier (trial 10) and as a buy rule; neither adds value
+- Team grade: built (squad vs best possible, ranked against the top 1,000)
+- Backtest of Shubham's methods: built, on Model lab
 
 ### v3 (much later)
 - Public multi-user version on shubhamtanna.in
@@ -71,16 +71,15 @@ Read scoring and rules from `game_config` at runtime. Never hardcode them. Value
 - `entry/{team_id}/` , `entry/{team_id}/history/`, `entry/{team_id}/transfers/`, `entry/{team_id}/event/{gw}/picks/` - Shubham's team
 - `leagues-classic/314/standings/?page_standings=N` - overall league, for the top-manager scan
 
-### Understat - `https://understat.com`
-- Player/team xG, xA, shot-level data with pitch coordinates (needed for v2 flank signal).
-- The old embedded-JSON format did not appear on the league page at check time. Find the current data endpoint before building the loader.
+### Understat - `https://understat.com` (not used)
+- Offline ("We will come back soon") on 16 Nov and 2 Dec 2026. Shot maps come from FotMob instead (Step 8).
 
 ### Historical FPL data - GitHub `vaastav/Fantasy-Premier-League`
 - Past seasons per-GW data for model training and backtests. Its 2026-27 data stops around GW6, so never use it for current data.
 
-### Betting odds (v2) - free tiers, need an API key
-- SportsGameOdds free Amateur tier or OddsPapi free tier. Match markets (1X2, over/under, BTTS) are enough to derive team goal expectations and clean-sheet probability. Confirm whether goalscorer props are on the free tier.
-- Keys go in `.env`. Never commit keys.
+### Betting odds - football-data.co.uk (free, no key)
+- Market-average pre-match 1X2 and over/under 2.5 odds for every past Premier League match (`/mmz4281/<season>/E0.csv`) and the coming round (`/fixtures.csv`). See "v2 odds-based goal expectations".
+- The ODDS_API_KEY in `.env` (SportsGameOdds / OddsPapi idea) is not used. Keys still go only in `.env`, never committed.
 
 ### Data etiquette
 - Cache every raw response to `data/raw/` with a timestamp. Re-fetch only when stale.
@@ -332,9 +331,19 @@ He reports doing well above average in FPL. Methods 1 and 2 were backtested on 2
 
 ---
 
+## Portfolio integration (2 Dec 2026)
+
+The tool is a project on shubhamtanna.in: https://shubhamtanna.in/work/fpl-tool (Tier 2 short page, origin personal, rank 4.5, section Analytics & ML).
+- **Site code**: GitHub `ShubhamTanna/shubhamtanna-site` (Next.js on Vercel, content in YAML), cloned at `~/Desktop/Projects/shubhamtanna-site`. Its own rules are in its README.md, EDITING.md, DESIGN.md and AGENTS.md; follow them there. Vercel builds a preview for every PR and deploys `main` to the live site.
+- **The page's content**: `content/projects/fpl-tool.yaml` in the site repo (card, answer, stats, problem, what I did, story, chart spec, demo and code links). Every number must be in this repo's `portfolio/facts.md`.
+- **This repo's `portfolio/`** follows the site's import layout: `facts.md` (all figures with sources, snapshot 2 Dec 2026), `chart-1.csv` (best-XI gap per season), `screens/` + `screens.csv` (four screenshots from `docs/`). To change the page's numbers, chart or screenshots: edit `portfolio/` here, push, then in the site repo run `npm run import -- ../fpl-tool fpl-tool`, build, and open a PR. The site's importer lists fpl-tool in its SOURCES, so `npm run import -- --all ..` includes it.
+- **Snapshot numbers on the page** (+10.0, 3 of 13, 675, 83,035, the method results) do not update by themselves. Re-run the backtest scripts, update `portfolio/facts.md` and the YAML together, then re-import.
+- **Merged PRs on the site repo**: #4 FPL Tool card and page; #5 Next.js 16.4.3 → 16.4.6 plus `npm audit fix` for build tools (`npm audit` 0 vulnerabilities); #6 Bridge and Waterfall charts in `src/components/Charts.tsx` build running totals in loops (fixes 2 react-hooks/immutability lint errors, identical SVG on Aur Sunao). `npm run lint` and `npm run build` are clean on `main`.
+- **Tooling on this Mac**: Node.js installed with Homebrew on 2 Dec 2026 for the site (`brew uninstall node` removes it). The site's `npm run qa` needs Playwright, which is not installed, so pages were checked by hand at desktop and phone width.
+- **README screenshots** (`docs/*.png`) were taken in APP_MODE=public so no team ID shows, via Chrome's debugging port (headless `--screenshot` captures Streamlit blank). The default page lives at the root URL, not `/home`.
+
 ## Open items
-- Deploy on Streamlit Community Cloud is the owner's step (needs his sign-in). Not yet confirmed from the hosted app: whether FPL answers requests from Streamlit Cloud servers. The app shows a message instead of crashing if it does not.
-- The README links to the hosted app with a placeholder until it is deployed.
+- Hosted app: https://tanna-fpl-tool.streamlit.app/ (deployed by Shubham; he confirmed on 2 Dec 2026 that it works, including team loads from FPL). The daily refresh workflow ran green the same day (first run started by hand). Free hosting sleeps when idle: the first visit takes ~30 s.
 - Transfers already made for the next gameweek: the handling is covered by tests on made-up data only. No pending transfer existed on 17 Nov 2026, so it has not been seen working on the real team. Check it the first time a transfer is made before a deadline.
 - The top-1,000 template is re-scanned by the daily workflow once per finished gameweek; the app's button only does it locally when ticked.
 - The Scout rules and the optimizer settings (DECAY, bench weights, FT_VALUE, MIN_GAIN) are judgement calls with no backtest behind them.
