@@ -1,0 +1,5 @@
+file,alt,caption,size
+01-home.png,"The tool's home page with three headline numbers","Home: the three numbers the tool rests on, and where to start",
+02-projections.png,"Goalkeepers ranked by expected points, each bar split into parts","Projections: every player's expected points, split into where they come from",
+03-scout.png,"Scatter of chances created against goals and assists, two players flagged","Scout: players creating more than they score, flagged for a closer look",
+04-model-lab.png,"Backtest summary table and best-XI chart by season","Model lab: every test on past seasons, including the ones that failed",
