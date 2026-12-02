@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
-from .ingest import fpl_api
+from .ingest import fotmob, fpl_api
 from .ingest.build import build_all, build_fixtures
 from .ingest.cache import PROCESSED_DIR
 from .ingest.history import build_history
@@ -76,6 +76,10 @@ def refresh(progress=None) -> dict:
     tables = build_all(max_age_hours=0, history_max_age_hours=0 if full else FOREVER, progress=progress)
     fpl_api.save_game_rules(fpl_api.bootstrap())
     info = {**rebuild_derived(tables), "full_history": full}
+    try:  # shot maps are an extra: a FotMob failure must not stop the FPL refresh
+        info["shots"] = fotmob.build()
+    except Exception as exc:  # noqa: BLE001
+        info["shots_error"] = f"{type(exc).__name__}: {exc}"
     write_meta(data_gw=last_finished_gw())
     return info
 
