@@ -21,6 +21,10 @@ class Dials:
     dc_dist: str = "negbin"         # spread of the defensive-action count: "poisson" or "negbin"
     dc_minutes_mix: bool = True     # treat a full 90 and an early substitution as separate cases
     ratio_prev_weight: float = 1.0  # weight of last season in the goals/xG, assists/xA, conceded ratios
+    # Step 8 candidates (FotMob shot maps), multipliers on goal points; see model/matchup.py.
+    zone_matchup: bool = False      # player's channel (right/centre/left) vs opponent's weak channel
+    box_matchup: bool = False       # long-shot takers vs opponents who concede long shots
+    setpiece_matchup: bool = False  # set-piece threats vs opponents who concede from set pieces
 
 
 DIALS = Dials()

@@ -61,7 +61,10 @@ def season_data(history: pd.DataFrame, season: str, current_scoring: dict | None
     home = h[h.was_home][["fixture_id", "gw", "team_id", "opponent_team_id"]].drop_duplicates("fixture_id")
     fixtures = home.rename(columns={"team_id": "team_h", "opponent_team_id": "team_a"})
     teams = h[["team_id", "team"]].drop_duplicates().rename(columns={"team": "short_name"})
-    return {"season": season, "rows": h, "prev": prev, "fixtures": fixtures, "teams": teams,
+    shots_file = PROCESSED_DIR / "history_shots.parquet"
+    shots = pd.read_parquet(shots_file) if shots_file.exists() else pd.DataFrame()
+    shots = (shots[shots.season == season].dropna(subset=["player_id"]).astype({"player_id": int}) if len(shots) else None)
+    return {"season": season, "rows": h, "prev": prev, "shots": shots, "fixtures": fixtures, "teams": teams,
             "events": pd.DataFrame({"gw": range(1, 39)}), "scoring": scoring, "dc_threshold": thr,
             "gws": sorted(g for g in h.gw.unique() if g >= max(FIRST_GW, h.gw.min() + 1))}
 
@@ -72,7 +75,7 @@ def tables_for(sd: dict, gw: int) -> dict:
     now = h[h.gw == gw].drop_duplicates("player_id")     # who is in the game, at which club and price
     players = now[["player_id", "web_name", "position", "team", "team_id"]].assign(now_cost=now.value)
     return {"players": players.reset_index(drop=True), "fixtures": sd["fixtures"], "events": sd["events"],
-            "teams": sd["teams"], "player_seasons": sd["prev"],
+            "teams": sd["teams"], "player_seasons": sd["prev"], "shots": sd.get("shots"),
             "player_gw": h[h.gw < gw].drop(columns=["web_name", "position", "team"])}
 
 

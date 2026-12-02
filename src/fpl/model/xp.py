@@ -12,6 +12,7 @@ import re
 import numpy as np
 import pandas as pd
 
+from .matchup import categorise, fixture_mult
 from .dials import DIALS, Dials
 from .scoring import DC_THRESHOLD, load_scoring
 from .teams import fit_ratings
@@ -300,6 +301,14 @@ def project(tables: dict, as_of_gw: int | None = None, horizon: int = 8,
     df["xp_app"] = df.avail * (df.p_start * (s["short_play"] + df.p60 * (s["long_play"] - s["short_play"]))
                                + df.p_sub * s["short_play"])
     df["xp_goals"] = df.expected_goals_p90 * df.att_mult * g_ratio * n90 * pos.map(s["goals_scored"]) * df.out_mult
+    shots = tables.get("shots")
+    kinds = [k for k in ("zone", "box", "setpiece") if getattr(d, f"{k}_matchup")]
+    df["shot_mult"] = 1.0
+    if kinds and shots is not None and len(shots):
+        sh = categorise(shots[shots.gw <= as_of_gw].merge(players[["player_id", "position"]], on="player_id"))
+        for k in kinds:
+            df["shot_mult"] *= fixture_mult(sh, k, df[["player_id", "opp_id"]], team_prior_matches=d.team_prior_matches)
+        df["xp_goals"] *= df.shot_mult
     df["xp_assists"] = df.expected_assists_p90 * df.att_mult * a_ratio * n90 * s["assists"] * df.out_mult
     lam_pts = df.lam_against * (conceded_ratio(hist, seasons, d.ratio_prev_weight) if d.conceded_ratio else 1.0)
     df["p_cs"] = np.exp(-lam_pts * share)

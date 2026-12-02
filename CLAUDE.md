@@ -248,7 +248,15 @@ Method notes:
 - Model lab: dials, trial log, backtest results.
 - Styling: plain, his site's colours and type through Streamlit theme config.
 
-### Step 8 - Understat signals (blocked: understat.com still offline at 18:30 IST, 16 Nov 2026)
+### Step 8 result (2 Dec 2026): FotMob in place of Understat
+Understat was still offline on 2 Dec 2026. Shot maps now come from FotMob's public match pages (`src/fpl/ingest/fotmob.py`): the `__NEXT_DATA__` block of `/match/<id>`, never `/api/` (robots.txt disallows it, and it needs a signed header). The slug address in FotMob's fixture list opens the latest meeting of the two clubs, not that match: always use `/match/<id>`. No official API, so the page layout can change; the daily refresh carries on without shots if FotMob fails.
+- Current season: 121 of 121 matches, 540 of 541 shooters matched to FPL (2 by hand in `data/manual/fotmob_player_map.csv`), xG agrees with FPL's at 0.99.
+- Past seasons (`src/fpl/backtest/shots.py`, `history_shots.parquet`): clubs matched by kick-off time, players by name then by per-match xG fingerprint; 98-99% of xG matched in 2023-24 to 2025-26.
+- FotMob y = 0 is the attacking team's right touchline (checked with Saka, Mbeumo, Doku).
+- Trials 10-12 (`scripts/run_shot_trials.py`): zone, long-shot and set-piece matchups as multipliers on goal points. All three rejected (zone and set piece on tune, long shot on hold-out). The multipliers moved goal xP by about 1.5% (zone, box) to 7% (set piece) either way, and made goal-points error no better. They stay in the code, switched off.
+- Record against a specific opponent and reverse fixture: not built (display only, and expected to show nothing).
+
+### Step 8 - original outline (Understat signals)
 - Zone matchup (left / centre / right), long-shot matchup, team set-piece xG. Each must pass the harness before it enters xP.
 - Record vs a specific opponent and reverse fixture: display only unless the harness shows value (expected: none).
 
@@ -316,5 +324,5 @@ He reports doing well above average in FPL. These methods have not been tested o
 - The top-1,000 template is re-scanned by the daily workflow once per finished gameweek; the app's button only does it locally when ticked.
 - The Scout rules and the optimizer settings (DECAY, bench weights, FT_VALUE, MIN_GAIN) are judgement calls with no backtest behind them.
 - Odds API key (v2)
-- Understat merge (Section 1) deferred: understat.com was offline on 16 Nov 2026 ("We will come back soon"). When it is back, find the current data endpoint, build the loader and report the FPL id match rate.
+- Understat still offline on 2 Dec 2026; FotMob replaced it (Step 8).
 - Defensive-contribution thresholds: DEF 10 CBIT and MID 12 CBIRT confirmed from GW1-10 data (16 Nov 2026). FWD 12 is still an assumption: the data only narrows it to 11-16.

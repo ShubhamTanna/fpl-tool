@@ -97,8 +97,14 @@ def parse_match(pp: dict) -> dict:
 
 def match(m: dict) -> dict:
     """Parsed data for one finished match (cached forever)."""
-    return _cached(f"fotmob/match_{m['match_id']}", None,
-                   lambda: parse_match(_page_data(BASE + m["url"])))
+    def build():
+        # /match/<id> opens that exact match. The slug address in the fixture list opens the
+        # latest meeting of the two clubs instead, which is wrong for any past season.
+        d = parse_match(_page_data(f"{BASE}/match/{m['match_id']}"))
+        if d["match_id"] != m["match_id"]:
+            raise RuntimeError(f"FotMob served match {d['match_id']} for {m['match_id']}")
+        return d
+    return _cached(f"fotmob/v2/match_{m['match_id']}", None, build)
 
 
 def load_shots(progress=None, season: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
