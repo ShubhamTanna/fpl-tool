@@ -7,8 +7,8 @@ import streamlit as st
 
 from fpl.colours import club_colours
 
-BG, PANEL, GRID = "#0B0F14", "#151B23", "#222B36"
-TEXT, MUTED = "#E6EDF3", "#9AA7B4"
+BG, PANEL, GRID = "#151515", "#1C1C1B", "#2A2A28"
+TEXT, MUTED = "#EBEAE5", "#9D9B95"
 ACCENT, GOOD, BAD, WARN = "#22D3EE", "#2ECC71", "#FF4D4F", "#F5A524"
 MONO = "JetBrains Mono, ui-monospace, Menlo, monospace"
 SANS = "Roboto, system-ui, sans-serif"
@@ -23,13 +23,14 @@ PART_COLOUR = {"Appearance": "#5B6B7D", "Goals": "#22D3EE", "Assists": "#A78BFA"
 pio.templates["fpl"] = go.layout.Template(layout=dict(
     paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font=dict(family=SANS, color=TEXT, size=13),
     colorway=[ACCENT, "#A78BFA", GOOD, WARN, "#F472B6", BAD, "#4C9AFF", MUTED],
-    xaxis=dict(automargin=True, gridcolor=GRID, zerolinecolor="#3A4654", linecolor=GRID, tickfont=dict(family=MONO, size=12),
+    xaxis=dict(automargin=True, gridcolor=GRID, zerolinecolor="#4A4A47", linecolor=GRID, tickfont=dict(family=MONO, size=12),
                title=dict(font=dict(color=MUTED, size=12))),
-    yaxis=dict(automargin=True, gridcolor=GRID, zerolinecolor="#3A4654", linecolor=GRID, tickfont=dict(family=MONO, size=12),
+    yaxis=dict(automargin=True, gridcolor=GRID, zerolinecolor="#4A4A47", linecolor=GRID, tickfont=dict(family=MONO, size=12),
                title=dict(font=dict(color=MUTED, size=12))),
     legend=dict(orientation="h", yanchor="bottom", y=1.02, x=1, xanchor="right", font=dict(size=12), bgcolor="rgba(0,0,0,0)"),
     margin=dict(l=10, r=10, t=56, b=10), hoverlabel=dict(bgcolor=PANEL, bordercolor=GRID, font=dict(family=MONO, color=TEXT)),
-    title=dict(font=dict(size=14, color=TEXT), x=0, xanchor="left", y=0.98, yanchor="top"), bargap=0.25))
+    title=dict(font=dict(family="Playfair Display, Georgia, serif", size=17, color=TEXT, weight=700), x=0,
+               xanchor="left", y=0.98, yanchor="top"), bargap=0.25))
 pio.templates.default = "fpl"
 
 
@@ -189,7 +190,7 @@ def shot_map(shots: pd.DataFrame, colour: str, title: str = "") -> go.Figure:
     goals are filled, other shots hollow.
     """
     W, L = 68.0, 105.0
-    line_c = "#3A4654"
+    line_c = "#4A4A47"
     fig = go.Figure()
 
     def rect(x0, x1, y0, y1):

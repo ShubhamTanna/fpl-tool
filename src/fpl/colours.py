@@ -16,8 +16,8 @@ import pandas as pd
 
 from .config import ROOT
 
-BACKGROUND = "#0B0F14"
-LIGHT = "#E6EDF3"
+BACKGROUND = "#151515"
+LIGHT = "#EBEAE5"
 MIN_CONTRAST = 3.0     # WCAG minimum for graphics and large text
 
 

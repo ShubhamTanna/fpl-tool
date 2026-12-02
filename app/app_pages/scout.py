@@ -9,10 +9,10 @@ from fpl.insights import scout as sc
 from fpl.insights import signals as sg
 
 st.title("Scout")
-st.caption("Players to look at. These are prompts for your own judgement: none of the rules below has been "
-           "backtested. Click a point in a chart or a row in a table to open that player's page. "
-           "Understat-based signals (zone matchup, long shots, set-piece xG) are still blocked because "
-           "understat.com is offline.")
+st.caption("Players to look at. These are prompts for your own judgement, not buy signals. Click a point in a "
+           "chart or a row in a table to open that player's page. The xG-underperformer rule has been backtested "
+           "on three seasons: it finds good attackers but did not beat the official fixture difficulty (see Model "
+           "lab). The other rules have not been backtested. Shot-location matchups were tested and added nothing.")
 stamp = c.data_stamp()
 players, pg, proj, nm = c.table("players"), c.table("player_gw"), c.proj(), c.names()
 p, own = players.set_index("player_id"), c.top1k()

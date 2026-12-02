@@ -22,12 +22,25 @@ POSITIONS = ["GKP", "DEF", "MID", "FWD"]
 # Numbers in monospace wherever CSS can reach them (metrics, labels); the rest of the look
 # is set in .streamlit/config.toml and the Plotly template in viz.py.
 CSS = """<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap');
 .stApp { font-variant-numeric: tabular-nums; }
-[data-testid="stMetricValue"] { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-weight: 500; }
+/* portfolio grammar (shubhamtanna.in): serif statements, hairline section rules with a red square,
+   Newsreader for reading, mono for labels. Body text and tables stay Roboto (equal-width digits). */
+h1 { letter-spacing: -.01em; font-variant-numeric: lining-nums; }
+h3 { border-top: 1.5px solid #EBEAE5; padding-top: 16px !important; margin-top: 40px !important;
+     font-variant-numeric: lining-nums; }
+h3::before { content: ""; display: inline-block; width: 8px; height: 8px; background: #ff0000;
+     margin-right: 12px; vertical-align: middle; position: relative; top: -4px; }
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
+  font-family: "Newsreader", Georgia, serif !important; font-size: 15.5px; line-height: 1.5; color: #9D9B95; }
+[data-testid="stMetricValue"] { font-family: "Playfair Display", Georgia, serif; font-weight: 900;
+  font-variant-numeric: lining-nums; }
 [data-testid="stWidgetLabel"] p, [data-testid="stMetricLabel"] p {
   font: 500 11px "JetBrains Mono", ui-monospace, Menlo, monospace;
-  text-transform: uppercase; letter-spacing: .06em; color: #9AA7B4; }
-button[kind="primary"], button[kind="primary"] p { color: #0B0F14; font-weight: 700; }
+  text-transform: uppercase; letter-spacing: .08em; color: #9D9B95; }
+button[kind="primary"], button[kind="primary"] p { color: #151515; font-weight: 700; }
+button, a { transition: transform .15s; }
+button:hover { transform: translateY(-1px); }
 </style>"""
 
 

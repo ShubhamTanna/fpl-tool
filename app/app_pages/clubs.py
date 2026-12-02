@@ -86,7 +86,7 @@ a, b = st.columns(2)
 for holder, pos in ((a, "DEF"), (b, "MID")):
     d = per[pos].sort_values()
     fig = go.Figure(go.Bar(x=d.round(1), y=d.index, orientation="h",
-                           marker=dict(color=[viz.line(t) if t == club else "#3A4654" for t in d.index]),
+                           marker=dict(color=[viz.line(t) if t == club else "#4A4A47" for t in d.index]),
                            hovertemplate="%{y}: %{x:.1f} per match<extra></extra>"))
     fig.add_vline(x=d.mean(), line_color=viz.MUTED, line_dash="dot")
     fig.update_layout(title=f"Defensive actions per match by opposing {pos}s", xaxis_title="Per match, all of that position combined",

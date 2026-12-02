@@ -26,7 +26,6 @@ BODY = "'Newsreader', Georgia, 'Times New Roman', serif"
 MONO = "'JetBrains Mono', ui-monospace, Menlo, monospace"
 
 st.html(f"""<style>
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap');
 .h-eyebrow {{ font: 500 12px/1.4 {MONO}; letter-spacing: .1em; text-transform: uppercase; color: {NIGHT_MUTED};
   display: flex; align-items: center; gap: 10px; }}
 .h-eyebrow::before {{ content: ""; width: 8px; height: 8px; background: {RED}; flex: none; }}

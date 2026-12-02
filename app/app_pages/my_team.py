@@ -245,10 +245,10 @@ def heat(value: str, good_high: bool, title: str) -> go.Figure:
     z = z.loc[z.sum(axis=1).sort_values(ascending=not good_high).index]
     text = t.pivot(index="team", columns="gw", values="opp").loc[z.index]
     label = text + "<br>" + z.map("{:.2f}".format)
-    scale = [[0, "#B03A3A"], [0.5, "#2A3441"], [1, "#1F8F52"]]
+    scale = [[0, "#B03A3A"], [0.5, "#3A3A38"], [1, "#1F8F52"]]
     fig = go.Figure(go.Heatmap(z=z.values, x=[f"GW{g}" for g in z.columns], y=list(z.index), text=label.values,
                                texttemplate="%{text}", textfont=dict(size=11, family=viz.MONO, color=viz.TEXT),
-                               colorscale=scale if good_high else [[0, "#1F8F52"], [0.5, "#2A3441"], [1, "#B03A3A"]],
+                               colorscale=scale if good_high else [[0, "#1F8F52"], [0.5, "#3A3A38"], [1, "#B03A3A"]],
                                zmin=ticker[value].min(), zmax=ticker[value].max(), showscale=False, xgap=2, ygap=2,
                                hovertemplate="%{y} %{x}: %{z:.2f}<extra></extra>"))
     fig.update_layout(title=title, yaxis=dict(autorange="reversed", tickfont=dict(family=viz.SANS)), xaxis=dict(side="top"))
