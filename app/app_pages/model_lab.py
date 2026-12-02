@@ -107,3 +107,32 @@ st.caption(f"One simulated manager per threshold, GW{int(t.gw.min())}-{int(t.gw.
            "if its projected gain beats the threshold. 99 = never transfer. Prices ignore the 50% rule and there "
            "are no automatic substitutions. Totals for thresholds 0 to 6 show no pattern, so the default of "
            f"{MIN_GAIN} is a judgement call, not a fitted value.")
+
+st.subheader("Scouting methods")
+mb = pd.read_csv(c.P / "methods_backtest.csv")
+mb = mb[mb.outcome.str.startswith("points")].copy()
+mb.loc[(mb.method == "Barry") & (mb.baseline == "vs control"), "baseline"] = "vs all secure attackers"
+mb.loc[(mb.method == "Zone") & (mb.baseline == "vs control"), "baseline"] = "vs other in-form sided players"
+allm = mb[mb.season == "all"].iloc[::-1]
+labels = allm.method.map({"Barry": "xG underperformer", "Zone": "Form x zone"}) + ": " + allm.baseline
+fig = go.Figure(go.Scatter(
+    x=allm.difference, y=labels, mode="markers", marker=dict(size=11, color=viz.ACCENT),
+    error_x=dict(type="data", symmetric=False, array=allm.ci_high - allm.difference,
+                 arrayminus=allm.difference - allm.ci_low, color=viz.ACCENT, thickness=2),
+    hovertemplate="%{y}<br>%{x:+.2f} points<extra></extra>"))
+fig.add_vline(x=0, line=dict(color=viz.MUTED, dash="dot"))
+fig.update_layout(title="Extra points from following each method, 2023-24 to 2025-26 (95% interval)",
+                  xaxis_title="Points: next 5 GWs (xG underperformer), next match (form x zone)")
+viz.chart(fig, "A bar that crosses the dotted zero line is no measurable edge. Both methods beat a plain pool of "
+               "players, but neither beats the FDR pick or the control built to test its specific idea.", height=340,
+          key="methods")
+show = mb.assign(Method=mb.method.map({"Barry": "xG underperformer", "Zone": "Form x zone"}))[
+    ["season", "Method", "baseline", "picks", "baseline_n", "method_mean", "baseline_mean", "difference", "ci_low", "ci_high"]]
+c.show(show.rename(columns={"season": "Season", "baseline": "Compared with", "picks": "Picks", "baseline_n": "Compared n",
+                            "method_mean": "Method avg", "baseline_mean": "Compared avg", "difference": "Difference",
+                            "ci_low": "Low (95%)", "ci_high": "High (95%)"}), decimals=2)
+st.caption("Each rule applied every gameweek with only earlier data. xG underperformer: the Scout rule (high xGI/90, "
+           "goals + assists 1.0+ below xGI, secure or rising minutes, under 10% owned); points over the next 5 "
+           "gameweeks. Form x zone: in-form attacker who takes 60%+ of his shots from one half of the pitch's width, "
+           "against an opponent in the top third for xG conceded from that half; points in that match. Display only: "
+           "neither enters xP. Script: scripts/backtest_methods.py.")
