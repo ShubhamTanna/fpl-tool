@@ -7,6 +7,7 @@ conceded, goals, assists, saves), so the yardstick is total RMSE; clean-sheet ca
 printed alongside. Appends to data/processed/trial_log.csv (rerunning replaces these rows).
 """
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
@@ -45,9 +46,9 @@ def main():
     log = old[old.dial != "odds_weight"].to_dict("records")
     lab = Lab(history, load_scoring())
     tune, hold = [(s, 2, 38) for s in TUNE], [(HOLDOUT, 2, 38)]
-    dials = run_trial(lab, log, DIALS, "odds_weight", [0.25, 0.5, 0.75, 1.0], tune, hold)
+    # start from no odds, whatever the current default is, so reruns reproduce the trial
+    dials = run_trial(lab, log, replace(DIALS, odds_weight=0.0), "odds_weight", [0.25, 0.5, 0.75, 1.0], tune, hold)
     log_frame(log).to_csv(LOG, index=False)
-    from dataclasses import replace
     print("\nodds_weight", "tune RMSE", "tune corr", "hold RMSE", "hold corr", "hold CS proj/actual", "hold CS RMSE")
     for w in [0.0, 0.25, 0.5, 0.75, 1.0]:
         d = replace(DIALS, odds_weight=w)

@@ -9,6 +9,7 @@ Needs data/processed/history_shots.parquet: built here if missing (about 75 minu
 FotMob pages on the first run, cached after that).
 """
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
@@ -36,7 +37,8 @@ def main():
     old = pd.read_csv(LOG)
     old = old[~old.dial.isin([t[0] for t in TRIALS])]          # rerunning replaces Step 8 rows
     log = old.to_dict("records")
-    lab, dials = Lab(history, load_scoring()), DIALS
+    # trials 10-12 ran before odds were added: start from no odds so a rerun reproduces them
+    lab, dials = Lab(history, load_scoring()), replace(DIALS, odds_weight=0.0)
     for dial, values, part in TRIALS:
         dials = run_trial(lab, log, dials, dial, values, FULL["tune"], FULL["holdout"], part)
         print(f"{dial}: now {getattr(dials, dial)}", flush=True)
