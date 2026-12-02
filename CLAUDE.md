@@ -296,6 +296,12 @@ Could not be done in Streamlit:
 ### v2 chip planner (built 2 Dec 2026)
 `src/fpl/optimize/chips.py`, shown on My team under "Chips". Chip windows come from bootstrap-static "chips" (saved in `game_rules.json`); played chips from the team's history. Each chip copy is valued in each projected week inside its window, against the no-transfer baseline: Triple Captain = captain's xP, Bench Boost = bench xP, Free Hit = best one-week squad within selling value minus the baseline XI, Wildcard = best squad from that week to the end of the view minus the baseline (weeks past the view not counted). A copy whose window closes inside the view gets a "play it or lose it" note with its best week. Not backtested; doubles and blanks were not yet scheduled when built.
 
+### v2 backtest of Shubham's methods (2 Dec 2026)
+`src/fpl/backtest/methods.py`, `scripts/backtest_methods.py`, results in `data/processed/methods_backtest.csv`. Rules applied every gameweek with data before it, 2023-24 to 2025-26, 95% intervals by resampling gameweeks.
+- Barry (signals.py rule, 308 player-weeks, 59 players): +1.81 points over the next 5 GWs vs all secure attackers (0.65 to 3.02), +0.68 vs the FDR pick (-0.53 to 2.00), +0.26 vs high-xGI low-owned attackers who are NOT underperforming (-0.98 to 1.61). Ownership rises about 1 point of % more than control (significant); price no different. Read: the rule finds good attackers, but the "goals are due" part adds nothing measurable. The gain came almost all from 2024-25.
+- Zone (in-form, 60%+ of shots from one half, opponent concedes top-third xG from that half; 444 picks): +0.66 points next match vs other in-form sided players (0.20 to 1.10), -0.20 vs FDR 2 or less (-1.09 to 0.54), +0.01 vs opponents weak on the other side only (-0.68 to 0.75). Read: a weak defence helps; which flank it is weak on does not. Thirds were replaced by halves because no player takes a third of his xG from a wide third.
+- Neither beats the official FDR. Display only; nothing enters xP.
+
 ### v2 team grade (built 2 Dec 2026)
 `src/fpl/insights/grade.py`, on My team under "Team grade" (3, 5 or 8 weeks). Squad xP = best XI + captain from the 15 each week, no transfers. Shown: share of the best squad the optimizer builds within selling value + bank; rank among the stored top-1,000 squads (Free Hit squads dropped, budgets not adjusted); grade A top 10% / B next 20% / C next 30% / D next 20% / E rest (judgement call, chosen by Shubham's pick of "squad vs best possible"); XI gap by position; best like-for-like affordable swap per player. Not backtested.
 
@@ -322,7 +328,7 @@ Replaces "personal tool, no deploy" from Phase 2. The app is public and hosted o
 2. **xG underperformer + secure minutes + low ownership (v1):** buy before goals, price and ownership catch up. Example: Thierno Barry (Everton), owned since GW1 of 2026-27.
 3. **More methods to come.** Shubham will write them as explicit rules ("buy when X and Y").
 
-He reports doing well above average in FPL. These methods have not been tested on data yet. The v2 backtest compares each method against the official FDR baseline on past seasons. Never claim a method works until that test has run.
+He reports doing well above average in FPL. Methods 1 and 2 were backtested on 2 Dec 2026 (see "v2 backtest of Shubham's methods"). The v2 backtest compares each method against the official FDR baseline on past seasons. Never claim a method works until that test has run.
 
 ---
 
