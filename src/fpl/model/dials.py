@@ -25,6 +25,9 @@ class Dials:
     zone_matchup: bool = False      # player's channel (right/centre/left) vs opponent's weak channel
     box_matchup: bool = False       # long-shot takers vs opponents who concede long shots
     setpiece_matchup: bool = False  # set-piece threats vs opponents who concede from set pieces
+    # v2: weight of bookmaker-implied expected goals (football-data.co.uk) against the team
+    # ratings, for fixtures that have odds (live: the coming round only). 0 = ratings only.
+    odds_weight: float = 0.75     # accepted in trial 13 (see trial_log.csv)
 
 
 DIALS = Dials()

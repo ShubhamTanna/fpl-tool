@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
-from .ingest import fotmob, fpl_api
+from .ingest import fotmob, fpl_api, odds
 from .ingest.build import build_all, build_fixtures
 from .ingest.cache import PROCESSED_DIR
 from .ingest.history import build_history
@@ -16,7 +16,7 @@ from .insights.signals import underperformers
 from .insights.ticker import fixture_ticker
 from .model.xp import project
 
-TABLES = ["teams", "players", "fixtures", "events", "player_gw", "player_seasons"]
+TABLES = ["teams", "players", "fixtures", "events", "player_gw", "player_seasons", "odds"]
 FOREVER = 24 * 365 * 10
 TICKER_GWS = 6
 META = PROCESSED_DIR / "data_built_at.json"
@@ -74,6 +74,10 @@ def refresh(progress=None) -> dict:
     """
     full = new_matches_played()
     tables = build_all(max_age_hours=0, history_max_age_hours=0 if full else FOREVER, progress=progress)
+    try:  # bookmaker odds for the coming gameweek; without them the projection uses team ratings only
+        tables["odds"] = odds.build_live(tables["fixtures"])
+    except Exception:  # noqa: BLE001
+        tables["odds"] = pd.read_parquet(odds.LIVE_OUT) if odds.LIVE_OUT.exists() else pd.DataFrame()
     fpl_api.save_game_rules(fpl_api.bootstrap())
     info = {**rebuild_derived(tables), "full_history": full}
     try:  # shot maps are an extra: a FotMob failure must not stop the FPL refresh

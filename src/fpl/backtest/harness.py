@@ -64,7 +64,10 @@ def season_data(history: pd.DataFrame, season: str, current_scoring: dict | None
     shots_file = PROCESSED_DIR / "history_shots.parquet"
     shots = pd.read_parquet(shots_file) if shots_file.exists() else pd.DataFrame()
     shots = (shots[shots.season == season].dropna(subset=["player_id"]).astype({"player_id": int}) if len(shots) else None)
-    return {"season": season, "rows": h, "prev": prev, "shots": shots, "fixtures": fixtures, "teams": teams,
+    odds_file = PROCESSED_DIR / "history_odds.parquet"
+    odds = pd.read_parquet(odds_file) if odds_file.exists() else None
+    odds = odds[odds.season == season] if odds is not None else None
+    return {"season": season, "rows": h, "prev": prev, "shots": shots, "odds": odds, "fixtures": fixtures, "teams": teams,
             "events": pd.DataFrame({"gw": range(1, 39)}), "scoring": scoring, "dc_threshold": thr,
             "gws": sorted(g for g in h.gw.unique() if g >= max(FIRST_GW, h.gw.min() + 1))}
 
@@ -75,7 +78,7 @@ def tables_for(sd: dict, gw: int) -> dict:
     now = h[h.gw == gw].drop_duplicates("player_id")     # who is in the game, at which club and price
     players = now[["player_id", "web_name", "position", "team", "team_id"]].assign(now_cost=now.value)
     return {"players": players.reset_index(drop=True), "fixtures": sd["fixtures"], "events": sd["events"],
-            "teams": sd["teams"], "player_seasons": sd["prev"], "shots": sd.get("shots"),
+            "teams": sd["teams"], "player_seasons": sd["prev"], "shots": sd.get("shots"), "odds": sd.get("odds"),
             "player_gw": h[h.gw < gw].drop(columns=["web_name", "position", "team"])}
 
 

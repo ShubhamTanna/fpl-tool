@@ -296,6 +296,9 @@ Could not be done in Streamlit:
 ### v2 chip planner (built 2 Dec 2026)
 `src/fpl/optimize/chips.py`, shown on My team under "Chips". Chip windows come from bootstrap-static "chips" (saved in `game_rules.json`); played chips from the team's history. Each chip copy is valued in each projected week inside its window, against the no-transfer baseline: Triple Captain = captain's xP, Bench Boost = bench xP, Free Hit = best one-week squad within selling value minus the baseline XI, Wildcard = best squad from that week to the end of the view minus the baseline (weeks past the view not counted). A copy whose window closes inside the view gets a "play it or lose it" note with its best week. Not backtested; doubles and blanks were not yet scheduled when built.
 
+### v2 odds-based goal expectations (built 2 Dec 2026)
+`src/fpl/ingest/odds.py`: football-data.co.uk (free, no key) market-average pre-match odds (1X2 and over/under 2.5), margin removed, converted to home/away expected goals by fitting two independent Poissons. Clubs matched by kick-off date. Live: `odds.parquet` for the coming round only (fixtures.csv), refreshed in `pipeline.refresh`; started matches are dropped. Dial `odds_weight` blends odds into lam_for / lam_against: trial 13 tested 0.25-1.0 and accepted 0.75 (hold-out RMSE 1.9522 to 1.9482, correlation 0.295 to 0.303, clean-sheet projected/actual 1.066 to 1.035). Live 2026-27 check: correlation 0.297 to 0.312, best XI 55.7 to 59.4. Hold-out best XI moved 59.6 to 59.5, and goals are now over-projected 1.05 (was 1.02). The ODDS_API_KEY in .env is not used. `scripts/run_odds_trials.py` rebuilds `history_odds.parquet` and the trial.
+
 ## Phase 3 - public portfolio project (decided 1 Dec 2026)
 
 Replaces "personal tool, no deploy" from Phase 2. The app is public and hosted on Streamlit Community Cloud.
@@ -326,6 +329,5 @@ He reports doing well above average in FPL. These methods have not been tested o
 - Transfers already made for the next gameweek: the handling is covered by tests on made-up data only. No pending transfer existed on 17 Nov 2026, so it has not been seen working on the real team. Check it the first time a transfer is made before a deadline.
 - The top-1,000 template is re-scanned by the daily workflow once per finished gameweek; the app's button only does it locally when ticked.
 - The Scout rules and the optimizer settings (DECAY, bench weights, FT_VALUE, MIN_GAIN) are judgement calls with no backtest behind them.
-- Odds API key (v2)
 - Understat still offline on 2 Dec 2026; FotMob replaced it (Step 8).
 - Defensive-contribution thresholds: DEF 10 CBIT and MID 12 CBIRT confirmed from GW1-10 data (16 Nov 2026). FWD 12 is still an assumption: the data only narrows it to 11-16.

@@ -261,13 +261,24 @@ def project(tables: dict, as_of_gw: int | None = None, horizon: int = 8,
 
     # One row per team per upcoming fixture, then one row per player per fixture.
     fx = fixtures[fixtures.gw.isin(gws)]
-    home = fx[["gw", "team_h", "team_a"]].set_axis(["gw", "team_id", "opp_id"], axis=1).assign(is_home=True)
-    away = fx[["gw", "team_a", "team_h"]].set_axis(["gw", "team_id", "opp_id"], axis=1).assign(is_home=False)
+    home = fx[["gw", "team_h", "team_a", "fixture_id"]].set_axis(["gw", "team_id", "opp_id", "fixture_id"], axis=1).assign(is_home=True)
+    away = fx[["gw", "team_a", "team_h", "fixture_id"]].set_axis(["gw", "team_id", "opp_id", "fixture_id"], axis=1).assign(is_home=False)
     tf = pd.concat([home, away])
     mu_for = np.where(tf.is_home, ratings["mu_home"], ratings["mu_away"])
     mu_opp = np.where(tf.is_home, ratings["mu_away"], ratings["mu_home"])
     tf["lam_for"] = mu_for * tf.team_id.map(att) * tf.opp_id.map(dfn)        # team's expected goals
     tf["lam_against"] = mu_opp * tf.opp_id.map(att) * tf.team_id.map(dfn)    # expected goals conceded
+    odds = tables.get("odds")
+    tf["odds_used"] = False
+    if d.odds_weight > 0 and odds is not None and len(odds):
+        o = odds.set_index("fixture_id")
+        o_for = np.where(tf.is_home, tf.fixture_id.map(o.lam_h), tf.fixture_id.map(o.lam_a))
+        o_against = np.where(tf.is_home, tf.fixture_id.map(o.lam_a), tf.fixture_id.map(o.lam_h))
+        has = ~np.isnan(o_for.astype(float))
+        w = d.odds_weight
+        tf.loc[has, "lam_for"] = (1 - w) * tf.lam_for[has] + w * o_for[has]
+        tf.loc[has, "lam_against"] = (1 - w) * tf.lam_against[has] + w * o_against[has]
+        tf["odds_used"] = has
     tf["att_mult"] = tf.lam_for / (mu * tf.team_id.map(att))                 # fixture vs team's average
     tf["save_mult"] = tf.lam_against / (mu * tf.team_id.map(dfn))
     short = tables["teams"].set_index("team_id").short_name

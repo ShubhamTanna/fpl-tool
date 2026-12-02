@@ -19,7 +19,7 @@ from fpl.model.scoring import load_scoring  # noqa: E402
 
 BASELINE = Dials(minutes_half_life=3, rate_half_life=8, prior_90s=5, prev_season_shrink=5, max_p_start=0.95,
                  team_half_life=8, team_prior_matches=3, conceded_ratio=False, dc_matchup=False,
-                 dc_dist="poisson", dc_minutes_mix=False, ratio_prev_weight=1.0)
+                 dc_dist="poisson", dc_minutes_mix=False, ratio_prev_weight=1.0, odds_weight=0.0)
 
 FULL = {"tune": [(s, 2, 38) for s in TUNE], "holdout": [(HOLDOUT, 2, 38)]}
 # Defensive contribution only exists from 2025-26, so no tune season has it. Those trials

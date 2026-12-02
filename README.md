@@ -36,7 +36,7 @@ Each player's xP for a fixture is the sum of nine parts, each estimated on its o
 1. **Appearance.** The chance he starts, comes on, and plays 60 minutes, from his recent matches with the latest weighing most (half-life 3 matches), times FPL's injury flag. An injury with no return date keeps FPL's chance flat rather than assuming a recovery.
 2. **Goals.** His xG per 90, mixed with last season's rate (itself pulled toward the position average), times how much easier or harder this opponent is than his club's average fixture, times the league's goals per xG.
 3. **Assists.** The same method on xA, scaled by the league's FPL assists per xA, because FPL credits more assists than xA counts.
-4. **Clean sheet.** Team ratings give the expected goals each club scores and concedes in each fixture; the chance of conceding none follows from a Poisson distribution.
+4. **Clean sheet.** Team ratings give the expected goals each club scores and concedes in each fixture. For the coming round, these are blended (75 / 25) with the expected goals implied by bookmaker odds for the result and over / under 2.5 goals. The chance of conceding none follows from a Poisson distribution.
 5. **Goals conceded.** The same expected goals against, as the expected number of 2-goal steps conceded.
 6. **Saves.** A goalkeeper's saves per 90, scaled by how many chances the opponent creates, in steps of three.
 7. **Defensive contribution.** His defensive actions per 90 and the chance of reaching the threshold (10 for defenders, 12 for midfielders and forwards). The count varies more than a Poisson distribution allows, so a negative binomial is used, and a full 90 is treated apart from an early substitution.
@@ -51,14 +51,14 @@ The squad builder and transfer planner are mixed-integer linear programs (PuLP w
 
 ## Backtest
 
-Each past gameweek is projected using only the matches before it, then compared with what happened. Dials were tuned on 2023-24 and 2024-25, accepted or rejected on 2025-26, and the current season was never used for tuning. Of nine trials, two were accepted, both for defensive contribution. Injury flags from past gameweeks are not published, so regular starters are over-projected in every replay.
+Each past gameweek is projected using only the matches before it, then compared with what happened. Dials were tuned on 2023-24 and 2024-25, accepted or rejected on 2025-26, and the current season was never used for tuning. Of thirteen trials, three were accepted: two for defensive contribution, and blending bookmaker odds into the coming round's expected goals. Shot-location matchups (channel, long shots, set pieces) were tested and rejected. Injury flags from past gameweeks are not published, so regular starters are over-projected in every replay.
 
 | Season | Role | Player-gameweeks | RMSE | Correlation, players who played: model | Same: points per game | Best XI points per GW: model | Same: points per game |
 |---|---|---:|---:|---:|---:|---:|---:|
-| 2023-24 | tune | 28,084 | 1.963 | 0.338 | 0.245 | 65.8 | 56.5 |
-| 2024-25 | tune | 26,303 | 1.935 | 0.356 | 0.283 | 68.6 | 59.1 |
-| 2025-26 | hold-out | 28,648 | 1.952 | 0.295 | 0.223 | 60.4 | 52.6 |
-| 2026-27 (GW2-10) | live | 5,952 | 2.074 | 0.308 | 0.241 | 60.2 | 48.4 |
+| 2023-24 | tune | 28,084 | 1.956 | 0.351 | 0.245 | 67.4 | 56.5 |
+| 2024-25 | tune | 26,303 | 1.933 | 0.363 | 0.283 | 71.5 | 59.1 |
+| 2025-26 | hold-out | 28,648 | 1.948 | 0.303 | 0.223 | 59.5 | 52.6 |
+| 2026-27 (GW2-12) | live | 7,976 | 2.073 | 0.312 | 0.233 | 59.4 | 43.3 |
 
 "Best XI" is the actual points of the eleven players each method ranks highest (valid formation, captain doubled, no budget), averaged per gameweek. Points per game is the naive baseline: each player's average so far.
 
@@ -66,22 +66,22 @@ Calibration across the three past seasons (83,035 player-gameweeks):
 
 | xP bucket | Player-gameweeks | Average xP | Average actual |
 |---|---:|---:|---:|
-| <1 | 48,746 | 0.14 | 0.19 |
-| 1-2 | 11,526 | 1.49 | 1.45 |
-| 2-3 | 11,549 | 2.50 | 2.32 |
-| 3-4 | 8,075 | 3.42 | 3.33 |
-| 4-5 | 2,263 | 4.37 | 4.13 |
-| 5-6 | 519 | 5.42 | 5.34 |
-| 6+ | 357 | 7.22 | 7.60 |
+| <1 | 48,841 | 0.14 | 0.19 |
+| 1-2 | 11,592 | 1.49 | 1.45 |
+| 2-3 | 11,330 | 2.50 | 2.31 |
+| 3-4 | 7,809 | 3.42 | 3.32 |
+| 4-5 | 2,420 | 4.38 | 4.17 |
+| 5-6 | 598 | 5.39 | 4.98 |
+| 6+ | 445 | 7.31 | 7.31 |
 
 | Part | Projected points | Actual points | Projected / actual |
 |---|---:|---:|---:|
 | Appearance | 56,083 | 56,388 | 0.99 |
-| Goals | 15,817 | 15,463 | 1.02 |
-| Assists | 8,802 | 8,781 | 1.00 |
-| Clean sheet | 14,081 | 13,161 | 1.07 |
-| Goals conceded | -5,239 | -5,700 | 0.92 |
-| Saves | 1,396 | 1,491 | 0.94 |
+| Goals | 16,171 | 15,463 | 1.05 |
+| Assists | 9,042 | 8,781 | 1.03 |
+| Clean sheet | 14,052 | 13,161 | 1.07 |
+| Goals conceded | -5,389 | -5,700 | 0.95 |
+| Saves | 1,443 | 1,491 | 0.97 |
 | Defensive contribution | 2,451 | 2,784 | 0.88 |
 | Bonus | 7,330 | 7,060 | 1.04 |
 | Cards | -4,893 | -4,903 | 1.00 |
@@ -91,14 +91,17 @@ Defensive contribution only exists from 2025-26, so its row covers that season a
 ## Data
 
 - **FPL API** (`fantasy.premierleague.com/api`): players, fixtures, every player's match history, rules and scoring, the entered team, and the top 1,000 overall managers' squads. Requests are cached and spaced at least one second apart.
+- **Bookmaker odds** from [football-data.co.uk](https://www.football-data.co.uk) (free): market-average odds for the result and over / under 2.5 goals, for every past match and the coming round.
+- **Shot maps** from FotMob's public match pages: every shot's position, xG and phase of play, shown on the Player page and used in the backtest.
 - **Past seasons** from [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League) for the backtest, matched across seasons by FPL's player `code`.
 
-Not used: betting odds (would sharpen team goal expectations; needs an API key), and Understat (offline when this was built). The top-1,000 manager squads are stored without their team IDs.
+Not used: Understat (offline when this was built). The top-1,000 manager squads are stored without their team IDs.
 
 ## Known limits
 
 - Projections rest on few matches early in a season; small differences between players are noise.
 - The model beats points per game in every season tested, but by a modest margin: correlation 0.30-0.36 against 0.22-0.28.
+- Odds are published only for the coming round, so weeks after it use team ratings alone.
 - Selling prices and the free-transfer count are not published by FPL; the app derives both and they can be off.
 - Past injury flags are not available, so backtests cannot test the injury handling.
 - FPL may refuse requests from some cloud servers. If it does, the pages that need a team ID show a message; the rest still work.
