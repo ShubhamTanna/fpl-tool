@@ -1,4 +1,46 @@
 {
+ "chips": [
+  {
+   "name": "wildcard",
+   "start_event": 2,
+   "stop_event": 19
+  },
+  {
+   "name": "wildcard",
+   "start_event": 20,
+   "stop_event": 38
+  },
+  {
+   "name": "freehit",
+   "start_event": 2,
+   "stop_event": 19
+  },
+  {
+   "name": "bboost",
+   "start_event": 1,
+   "stop_event": 19
+  },
+  {
+   "name": "3xc",
+   "start_event": 1,
+   "stop_event": 19
+  },
+  {
+   "name": "freehit",
+   "start_event": 20,
+   "stop_event": 38
+  },
+  {
+   "name": "bboost",
+   "start_event": 20,
+   "stop_event": 38
+  },
+  {
+   "name": "3xc",
+   "start_event": 20,
+   "stop_event": 38
+  }
+ ],
  "element_types": [
   {
    "element_count": 76,

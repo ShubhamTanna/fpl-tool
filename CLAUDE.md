@@ -293,6 +293,9 @@ Could not be done in Streamlit:
 - Outlines or rounded chips inside table cells. A table chip is a filled cell, so dark clubs use their lightened colour there.
 - Number bars and colour scales in the same cell: xP columns get bars, other key columns get colour scales.
 
+### v2 chip planner (built 2 Dec 2026)
+`src/fpl/optimize/chips.py`, shown on My team under "Chips". Chip windows come from bootstrap-static "chips" (saved in `game_rules.json`); played chips from the team's history. Each chip copy is valued in each projected week inside its window, against the no-transfer baseline: Triple Captain = captain's xP, Bench Boost = bench xP, Free Hit = best one-week squad within selling value minus the baseline XI, Wildcard = best squad from that week to the end of the view minus the baseline (weeks past the view not counted). A copy whose window closes inside the view gets a "play it or lose it" note with its best week. Not backtested; doubles and blanks were not yet scheduled when built.
+
 ## Phase 3 - public portfolio project (decided 1 Dec 2026)
 
 Replaces "personal tool, no deploy" from Phase 2. The app is public and hosted on Streamlit Community Cloud.

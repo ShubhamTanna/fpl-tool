@@ -29,7 +29,8 @@ def save_game_rules(boot: dict) -> None:
     """Keep the scoring and squad rules from bootstrap-static on disk, so the app can start
     without reaching FPL. The data pipeline rewrites this file on every refresh."""
     keep = {"scoring": boot["game_config"]["scoring"], "game_settings": boot["game_settings"],
-            "element_types": boot["element_types"]}
+            "element_types": boot["element_types"],
+            "chips": [{k: c[k] for k in ("name", "start_event", "stop_event")} for c in boot.get("chips", [])]}
     RULES_SNAPSHOT.write_text(json.dumps(keep, indent=1, sort_keys=True))
 
 
@@ -40,4 +41,5 @@ def game_rules() -> dict:
         return json.loads(RULES_SNAPSHOT.read_text())
     boot = bootstrap()
     return {"scoring": boot["game_config"]["scoring"], "game_settings": boot["game_settings"],
-            "element_types": boot["element_types"]}
+            "element_types": boot["element_types"],
+            "chips": [{k: c[k] for k in ("name", "start_event", "stop_event")} for c in boot.get("chips", [])]}

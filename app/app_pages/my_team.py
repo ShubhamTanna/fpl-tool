@@ -7,6 +7,8 @@ import common as c
 import viz
 from fpl import pipeline
 from fpl.optimize.checker import check_plan
+from fpl.ingest.fpl_api import game_rules
+from fpl.optimize.chips import NAMES, available, chip_table, chip_values
 from fpl.optimize.models import MIN_GAIN, plan_transfers
 
 
@@ -23,6 +25,17 @@ def run_plan(stamp: str, tid: int, horizon: int, ft_override: int | None, min_ga
     hold = plan_transfers(team, proj, players, r, gws, allow_transfers=False)
     errs = check_plan(plan, team, players, r) + check_plan(hold, team, players, r)
     return team, plan, hold, errs
+
+
+@st.cache_data(show_spinner=False)
+def run_chips(stamp: str, tid: int):
+    team, players, proj = c.my_team(), c.table("players"), c.proj()
+    gws = c.gameweeks()
+    avail = available(game_rules().get("chips", []), team["chips_used"], gws[0])
+    if avail.empty:
+        return avail, None
+    values = chip_values(team, proj, players, c.rules(), gws, sorted(set(avail.chip)))
+    return avail, values
 
 
 st.title("My team")
@@ -130,6 +143,31 @@ for tab, g, h in zip(st.tabs([f"GW{x}" for x in gws]), plan["gws"], hold["gws"])
         c.show(c.breakdown(ids, [g["gw"]], {
             "Slot": ["XI"] * len(g["xi"]) + [f"Bench {k}" for k in range(1, len(g["bench"]) + 1)],
             "Role": [role.get(i, "") for i in ids]}), height=563)
+
+st.subheader("Chips")
+with st.spinner("Valuing chips..."):
+    avail, values = run_chips(stamp, c.current_team_id())
+used = team["chips_used"]
+st.caption("Played: " + (", ".join(f"{NAMES.get(n, n)} GW{g}" for g, n in sorted(used.items())) or "none") + ".")
+if avail.empty:
+    st.write("No chips left to play this season.")
+else:
+    tab = chip_table(values, avail)
+    for _, r in tab[tab["Expires in view"] & tab["Best gain"].notna()].iterrows():
+        st.warning(f"{r.Chip} ({r.Window}) is lost if not played by the end of its window. Its best week in view is "
+                   f"{r['Best week']}, worth about {r['Best gain']:.1f} xP over keeping the squad as it is.")
+    shown = tab.drop(columns="Expires in view")
+    weeks = [col for col in shown.columns if col.startswith("GW")]
+    shown[weeks] = shown[weeks].map(lambda v: "" if pd.isna(v) else f"{v:.1f}")   # blank, not "None", outside a window
+    c.show(shown, decimals=1)
+    capt = values.set_index("gw")["3xc_who"] if "3xc_who" in values else None
+    st.caption("Extra xP each chip would add in each week, against keeping the current squad with no transfers "
+               "(blank = outside that chip's window). Triple Captain = the captain's xP once more"
+               + (f" (captain each week: {', '.join(f'GW{g} {nm[i]}' for g, i in capt.items())})" if capt is not None else "")
+               + ". Bench Boost = the bench's xP. Free Hit = best squad for that week within your selling value. "
+               "Wildcard = best squad from that week to the end of the view, later weeks weighted down; weeks past "
+               "the view are not counted, so a late Wildcard looks worse than it is. Doubles and blanks change these "
+               "most: none are scheduled in view yet. Estimates from projections, not backtested.")
 
 st.subheader("Current squad")
 ids = team["squad"]
