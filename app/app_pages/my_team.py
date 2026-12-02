@@ -8,6 +8,7 @@ import viz
 from fpl import pipeline
 from fpl.optimize.checker import check_plan
 from fpl.ingest.fpl_api import game_rules
+from fpl.insights.grade import grade
 from fpl.optimize.chips import NAMES, available, chip_table, chip_values
 from fpl.optimize.models import MIN_GAIN, plan_transfers
 
@@ -36,6 +37,13 @@ def run_chips(stamp: str, tid: int):
         return avail, None
     values = chip_values(team, proj, players, c.rules(), gws, sorted(set(avail.chip)))
     return avail, values
+
+
+@st.cache_data(show_spinner=False)
+def run_grade(stamp: str, tid: int, weeks: int):
+    gws = c.gameweeks()[:weeks]
+    top = c.table("top_picks") if (c.P / "top_picks.parquet").exists() else None
+    return grade(c.my_team(), c.proj(), c.table("players"), c.rules(), gws, top)
 
 
 st.title("My team")
@@ -143,6 +151,46 @@ for tab, g, h in zip(st.tabs([f"GW{x}" for x in gws]), plan["gws"], hold["gws"])
         c.show(c.breakdown(ids, [g["gw"]], {
             "Slot": ["XI"] * len(g["xi"]) + [f"Bench {k}" for k in range(1, len(g["bench"]) + 1)],
             "Role": [role.get(i, "") for i in ids]}), height=563)
+
+st.subheader("Team grade")
+weeks = st.segmented_control("Weeks graded", [3, 5, 8], default=5, key="grade_weeks") or 5
+with st.spinner("Grading the squad..."):
+    gr = run_grade(stamp, c.current_team_id(), weeks)
+gw_txt = f"GW{gr['gws'][0]}-{gr['gws'][-1]}"
+m = st.columns(4)
+if "grade" in gr:
+    m[0].metric("Grade", gr["grade"], help="From where the squad ranks among the top 1,000 squads: A top 10%, "
+                "B next 20%, C next 30%, D next 20%, E the rest. Cut-offs are a judgement call.")
+    m[2].metric("Top 1,000 squads ahead", f"{gr['pct_beaten']:.0f}%")
+    m[3].metric("Against their median", f"{gr['squad_xp'] - gr['top_median']:+.1f} xP")
+m[1].metric("Share of the best squad", f"{gr['pct_of_best']:.1f}%",
+            help=f"{gr['squad_xp']:.1f} xP against {gr['best_xp']:.1f} for the best squad within your "
+                 f"{gr['budget'] / 10:.1f}m (selling value + bank), {gw_txt}.")
+if "top_scores" in gr:
+    fig = go.Figure(go.Histogram(x=gr["top_scores"], nbinsx=40, marker_color=viz.MUTED, name="Top 1,000"))
+    fig.add_vline(x=gr["squad_xp"], line=dict(color=viz.ACCENT, width=3), annotation_text="Yours",
+                  annotation_font=dict(color=viz.ACCENT, family=viz.MONO))
+    fig.add_vline(x=gr["best_xp"], line=dict(color=viz.GOOD, width=2, dash="dot"), annotation_text="Best possible",
+                  annotation_font=dict(color=viz.GOOD, family=viz.MONO), annotation_position="top left")
+    fig.update_layout(title=f"Squad xP {gw_txt}, no transfers: yours against the top 1,000", xaxis_title="xP",
+                      yaxis_title="Squads", showlegend=False)
+    viz.chart(fig, "Where your line sits in the grey pile is the grade. The gap to the green line is what perfect "
+                   "squad-building with your money would add.", height=300, key="grade_hist")
+a, b = st.columns([2, 3])
+with a:
+    st.markdown("**Where the gap is (XI xP by position)**")
+    c.show(gr["by_position"], decimals=1)
+with b:
+    st.markdown("**Best like-for-like swap for each player**")
+    up = gr["upgrades"].head(6).copy()
+    up.insert(0, "Player", up.pop("player_id").map(nm))
+    up["Best swap"] = up["Best swap"].map(nm)
+    c.show(up[["Player", "Pos", "Best swap", "Gain", "Swap price", "xP", "Swap xP"]], decimals=1)
+st.caption(f"Squad xP = the best XI from your 15 each week, captain doubled, no transfers, {gw_txt}. The top 1,000 "
+           "squads are from the last scan (Free Hit squads left out) and are not adjusted for budget. Swaps keep the "
+           "position and the 3-per-club rule and cost no more than his selling price plus the bank; they ignore the "
+           "minimum-gain rule and hits, so treat them as where to look, not what to do: the plan above decides "
+           "transfers.")
 
 st.subheader("Chips")
 with st.spinner("Valuing chips..."):
