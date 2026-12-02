@@ -18,7 +18,8 @@ Not affiliated with the Premier League or Fantasy Premier League. Clubs are show
 
 | Page | Needs a team ID | What it answers |
 |---|---|---|
-| My team | yes | Which transfers to make over the next 1-5 gameweeks, and the XI, bench and captain each week. Lock, ban, a cap on transfers per week, and a minimum gain per transfer. |
+| Home | no | Where to start: a five-step first visit, what each page answers, how the model works, and who built it. |
+| My team | yes | Team grade, which transfers to make over the next 1-5 gameweeks, the XI, bench and captain each week, and when to play each chip. Lock, ban, a cap on transfers per week, and a minimum gain per transfer. |
 | Drafts | yes | How alternative squads would compare with yours, scored the same way, actual points so far and projected points ahead. |
 | Player | no | Everything on one player, or 2 to 4 side by side: match log, per-90 rates, percentiles in his position, xP by part. |
 | Boosts | no | Your own adjustment to a player (more goals, surer minutes), applied everywhere and scored once it ends. |
