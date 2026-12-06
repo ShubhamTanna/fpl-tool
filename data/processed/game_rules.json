@@ -60,7 +60,7 @@
    "ui_shirt_specific": true
   },
   {
-   "element_count": 220,
+   "element_count": 221,
    "id": 2,
    "plural_name": "Defenders",
    "plural_name_short": "DEF",
@@ -75,7 +75,7 @@
    "ui_shirt_specific": false
   },
   {
-   "element_count": 301,
+   "element_count": 302,
    "id": 3,
    "plural_name": "Midfielders",
    "plural_name_short": "MID",
