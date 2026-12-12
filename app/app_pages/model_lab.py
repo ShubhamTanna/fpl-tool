@@ -108,6 +108,41 @@ st.caption(f"One simulated manager per threshold, GW{int(t.gw.min())}-{int(t.gw.
            "are no automatic substitutions. Totals for thresholds 0 to 6 show no pattern, so the default of "
            f"{MIN_GAIN} is a judgement call, not a fitted value.")
 
+st.subheader("Chip timing backtest")
+cw = pd.read_csv(c.P / "chip_backtest_weeks.csv")
+cp = pd.read_csv(c.P / "chip_backtest_plays.csv")
+LABEL = {"none": "No chips", "calendar": "Calendar (late in each window)", "xp": "xP only (best projected week)",
+         "rules": "Research rules (used in the app)", "hybrid": "Hybrid (xP first half, rules second)"}
+order = ["none", "calendar", "xp", "rules", "hybrid"]
+tot = cw.pivot_table(index="season", columns="strategy", values="points", aggfunc="sum")[order]
+gain = tot.sub(tot["none"], axis=0).drop(columns="none")
+fig = go.Figure()
+colours = {"calendar": viz.MUTED, "xp": "#A78BFA", "rules": viz.ACCENT, "hybrid": viz.WARN}
+for s in gain.columns:
+    fig.add_trace(go.Bar(x=list(gain.index), y=gain[s], name=LABEL[s], marker_color=colours[s],
+                         text=gain[s].map("{:+.0f}".format), textposition="outside"))
+fig.update_layout(barmode="group", title="Points gained over playing no chips, per season", yaxis_title="points")
+viz.chart(fig, "Every strategy that times chips with the model beats no chips in every season. Between the model-based "
+               "strategies the order changes from season to season: the differences are smaller than the noise.",
+          height=360, key="chip_bt")
+summary = pd.DataFrame({"Strategy": [LABEL[s] for s in order],
+                        "Points, 3 seasons": [tot[s].sum() for s in order],
+                        "Over no chips": [tot[s].sum() - tot["none"].sum() for s in order]})
+c.show(summary, decimals=0)
+chip_pts = cp.pivot_table(index="chip", columns="strategy", values="chip_points", aggfunc="sum").reindex(
+    index=["3xc", "bboost", "freehit"], columns=[s for s in order if s != "none"])
+chip_pts.index = chip_pts.index.map({"3xc": "Triple Captain (captain's extra points)", "bboost": "Bench Boost (bench points)",
+                                     "freehit": "Free Hit (over the planned squad that week)"})
+SHORT = {"calendar": "Calendar", "xp": "Best projected week", "rules": "Research rules", "hybrid": "Hybrid"}
+c.show(chip_pts.rename(columns=SHORT).reset_index().rename(columns={"chip": "Chip"}), decimals=0)
+st.caption("One simulated manager per season, 2023-24 to 2025-26: starts with the model's best squad at GW2, makes the "
+           "transfer planner's moves each week using only earlier matches, and scores the points that actually happened. "
+           "Only the chip timing differs. Today's chip windows (two of each, split at GW19) in every season; no 50% sell "
+           "rule, injury flags or automatic substitutions. The hybrid was proposed from the two tuning seasons, was worse "
+           "on them (4,496 against 4,569) and better on the 2025-26 hold-out: rejected, so the app keeps the research "
+           "rules. Path noise is about 90 points a season (in 2024-25 the same second-half rules scored 1,157 and 1,244 "
+           "after different first halves), larger than the gaps between strategies. Script: scripts/backtest_chips.py.")
+
 st.subheader("Scouting methods (Shubham's methods)")
 st.markdown(
     "Two rules Shubham Tanna, who built this tool, uses to pick players, written down and tested on three past "
