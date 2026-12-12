@@ -22,9 +22,15 @@ MIN_GAIN = 2.0
 
 
 def _solve(prob: pulp.LpProblem, time_limit: int = 120) -> None:
-    status = prob.solve(pulp.HiGHS(msg=False, timeLimit=time_limit))
-    if "Optimal" not in str(status):
-        raise RuntimeError(f"solver did not find an optimal solution (status {status})")
+    """Solve, and on a busy machine give a slow problem one longer try before failing."""
+    for limit in (time_limit, 4 * time_limit):
+        try:
+            status = prob.solve(pulp.HiGHS(msg=False, timeLimit=limit))
+        except Exception:                                   # PuLP raises when the time runs out with no solution
+            continue
+        if "Optimal" in str(status) or status == 1:
+            return
+    raise RuntimeError(f"solver did not find an optimal solution within {4 * time_limit} s")
 
 
 def _xp_table(proj: pd.DataFrame, gws: list[int]) -> pd.DataFrame:

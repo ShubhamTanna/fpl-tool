@@ -35,6 +35,7 @@ FH_BLANK_PLAYERS = 4    # 4+ of your players without a fixture = a blank worth a
 BB_MIN_START = 0.75     # every bench player should be likely to start
 TC_MIN_START = 0.85     # a captain who may be rotated is a poor Triple Captain
 BB_AFTER_WC = (1, 2)    # Bench Boost one or two weeks after a Wildcard
+HYBRID_HOLD_FROM = 20   # mode "hybrid": hold rules only for chips whose window ends GW20 or later
 NAMES = {"wildcard": "Wildcard", "freehit": "Free Hit", "bboost": "Bench Boost", "3xc": "Triple Captain"}
 
 
@@ -137,8 +138,12 @@ def schedule(options: dict, forced: set, synergy=None) -> dict:
 
 # ---------------------------------------------------------------- the evaluation
 def evaluate(team: dict, proj: pd.DataFrame, players: pd.DataFrame, rules: Rules, gws: list[int],
-             copies: pd.DataFrame) -> dict:
-    """Everything the Chips section shows. copies: rows chip, start_gw, stop_gw (chips still to play)."""
+             copies: pd.DataFrame, mode: str = "rules") -> dict:
+    """Everything the Chips section shows. copies: rows chip, start_gw, stop_gw (chips still to play).
+
+    mode "rules" holds a chip whose window stays open unless its rule fires. Mode "xp" allows every week
+    in view, so a chip goes in its best projected week. Mode "hybrid" does "xp" for first-half chips
+    (doubles and blanks rarely come before GW20) and "rules" for second-half ones."""
     p = players.set_index("player_id")
     budget = int(sum(team["sell_price"].get(i, p.now_cost[i]) for i in team["squad"]) + team["bank"])
     xpw = proj[proj.gw.isin(gws)].pivot_table(index="player_id", columns="gw", values="xp", aggfunc="sum").fillna(0.0)
@@ -208,9 +213,11 @@ def evaluate(team: dict, proj: pd.DataFrame, players: pd.DataFrame, rules: Rules
         k = (c.chip, int(c.start_gw), int(c.stop_gw))
         keys.append(k)
         weeks = [g for g in gws if c.start_gw <= g <= c.stop_gw]
-        if c.stop_gw <= last:                       # lost if not played in view: every week is allowed
-            forced.add(k)
-            options[k] = {g: weekly[g][c.chip]["gain"] for g in weeks}
+        no_hold = mode == "xp" or (mode == "hybrid" and c.stop_gw < HYBRID_HOLD_FROM)
+        if c.stop_gw <= last or no_hold:            # lost if not played in view (or no hold rule): every week allowed
+            if c.stop_gw <= last:
+                forced.add(k)
+            options[k] = {g: weekly[g][c.chip]["gain"] for g in weeks if c.stop_gw <= last or weekly[g][c.chip]["gain"] > 0}
         else:                                       # window stays open: only weeks where its rule fires
             options[k] = {g: weekly[g][c.chip]["gain"] for g in weeks if weekly[g][c.chip]["check"][0]}
 
