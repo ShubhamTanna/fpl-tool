@@ -106,7 +106,9 @@ def proj() -> pd.DataFrame:
 @st.cache_data(show_spinner=False, max_entries=64)
 def _proj(stamp: str, boosts_json: str) -> pd.DataFrame:
     from fpl.model.xp import project
-    out, _ = project({n: table(n) for n in ("teams", "players", "fixtures", "events", "player_gw", "player_seasons")},
+    # every table the pipeline uses, odds included, so the app projects exactly what the scripts and the
+    # backtest do (a hand-written list here once left the odds out)
+    out, _ = project({n: table(n) for n in pipeline.TABLES if (P / f"{n}.parquet").exists()},
                      boosts=json.loads(boosts_json))
     return out
 

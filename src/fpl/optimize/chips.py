@@ -87,3 +87,42 @@ def chip_table(values: pd.DataFrame, avail: pd.DataFrame) -> pd.DataFrame:
         row["Expires in view"] = a.stop_gw <= last
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+def chip_plan(team: dict, proj: pd.DataFrame, players: pd.DataFrame, rules: Rules,
+              gws: list[int], chip: str, gw: int) -> dict:
+    """What playing `chip` in gameweek `gw` looks like, against keeping the current squad.
+
+    Returns the squad and the picks for each week it affects, the expected score with and
+    without the chip (XI with the captain doubled; plain totals, no weighting of later weeks),
+    and for Free Hit and Wildcard the players out and in.
+      3xc       the captain from the current squad scores 3x: score + his xP once more
+      bboost    the current squad's best XI plus all four bench players
+      freehit   the best squad for that one week within selling value + bank; reverts after
+      wildcard  the best squad for that week to the end of the view; it is kept afterwards
+    """
+    p = players.set_index("player_id")
+    budget = int(sum(team["sell_price"].get(i, p.now_cost[i]) for i in team["squad"]) + team["bank"])
+    xp = proj[proj.gw.isin(gws)].pivot_table(index="player_id", columns="gw", values="xp", aggfunc="sum")
+    weeks = [g for g in gws if g >= gw] if chip == "wildcard" else [gw]
+    base = {g: pick_team(team["squad"], proj, players, rules, g) for g in weeks}
+    without = float(sum(b["xp"] for b in base.values()))
+    out = {"chip": chip, "gw": gw, "weeks": weeks, "budget": budget, "without": without, "squad": team["squad"],
+           "without_by_week": {g: float(b["xp"]) for g, b in base.items()},
+           "picks": base, "ins": [], "outs": []}
+    if chip in ("3xc", "bboost"):
+        b, x = base[gw], xp[gw].reindex(team["squad"]).fillna(0.0)
+        if chip == "3xc":
+            out["with"] = without + float(x[b["captain"]])
+            out["captain_options"] = [(int(i), float(x[i])) for i in x[b["xi"]].sort_values(ascending=False).index[:3]]
+        else:
+            out["with"] = without + float(x[b["bench"]].sum())
+    else:
+        best = build_squad(proj, players, rules, weeks, budget=budget)
+        out["squad"], out["cost"] = best["squad"], best["cost"]
+        out["picks"] = {g["gw"]: g for g in best["gws"]}
+        out["with"] = float(sum(g["xp"] for g in best["gws"]))
+        out["outs"] = [i for i in team["squad"] if i not in best["squad"]]
+        out["ins"] = [i for i in best["squad"] if i not in team["squad"]]
+    out["gain"] = out["with"] - without
+    return out
