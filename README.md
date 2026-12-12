@@ -19,7 +19,7 @@ Not affiliated with the Premier League or Fantasy Premier League. Clubs are show
 | Page | Needs a team ID | What it answers |
 |---|---|---|
 | Home | no | Where to start: a five-step first visit, what each page answers, how the model works, and who built it. |
-| My team | yes | Team grade, which transfers to make over the next 1-5 gameweeks, the XI, bench and captain each week, and when to play each chip. Lock, ban, a cap on transfers per week, and a minimum gain per transfer. |
+| My team | yes | Five sections. **Transfer plan:** which transfers to make over the next 1-5 gameweeks, the XI, bench and captain each week (lock, ban, a cap on transfers per week, a minimum gain per transfer). **Squad:** where each player's xP comes from. **Team grade:** your squad against the best possible and the top 1,000. **Chips:** when to play each chip and the team it would field. **Fixtures:** attack and defence tickers. |
 | Drafts | yes | How alternative squads would compare with yours, scored the same way, actual points so far and projected points ahead. |
 | Player | no | Everything on one player, or 2 to 4 side by side: match log, shot map, per-90 rates, percentiles in his position, xP by part. |
 | Boosts | no | Your own adjustment to a player (more goals, surer minutes), applied everywhere and scored once it ends. |
@@ -49,6 +49,19 @@ Team ratings come from xG for and against, recent matches weighing more and pull
 ## How the optimizer works
 
 The squad builder and transfer planner are mixed-integer linear programs (PuLP with the HiGHS solver). They choose yes/no decisions (own a player, start him, captain him, buy, sell) to maximise xP under the game's rules: budget, 2/5/5/3 positions, at most three per club, a valid formation, free transfers that roll over up to five, and 4 points per extra transfer. Later gameweeks count 10% less each, bench players count a little, and every transfer must add more than a minimum gain (default 2 xP over the plan) so the planner rolls transfers instead of chasing small edges. Selling prices follow FPL's rule: purchase price plus half of any rise, rounded down. A separate rule checker replays every plan and squad and fails it if any rule is broken.
+
+## How chips are planned
+
+Every chip is measured against your free-transfer plan (the planner's best moves with your free transfers), not against doing nothing: a chip only earns what ordinary transfers could not. The rules come from the published consensus (the official FPL Scout, Fantasy Football Hub, Fantasy Football Fix, FPL Copilot, FPL Oracle, OneFPL, and how solver tools value chips):
+
+| Chip | Recommended when |
+|---|---|
+| Wildcard | it replaces 4 or more players, more than your free transfers could, and gains at least 8 points over your plan across five weeks. A squad "cliff", where your share of the best possible XI drops suddenly, marks the week. |
+| Free Hit | 4 or more of your players have no fixture, or you cannot field 11 likely starters, and it changes at least 4 places. |
+| Bench Boost | all four bench players are at least 75% likely to start, and either two of them have a double gameweek or it comes one or two weeks after a Wildcard (then it is valued on the Wildcard squad). |
+| Triple Captain | your captain has a double gameweek and is at least 85% likely to start. |
+
+One chip per gameweek. A chip whose window closes inside the eight-week view goes in its best week; one whose window stays open is held unless its rule fires. For any chip and week, My team shows the team it would field, the players out and in, and the score with and without it.
 
 ## Backtest
 
@@ -89,6 +102,18 @@ Calibration across the three past seasons (83,035 player-gameweeks):
 
 Defensive contribution only exists from 2025-26, so its row covers that season alone. The full record, including every trial, is on the Model lab page and in `data/processed/`.
 
+**Chip timing.** One simulated manager per season starts with the model's best squad at GW2, makes the planner's transfers each week using only earlier matches, and scores what actually happened; only the chip timing differs.
+
+| Strategy | Points, 2023-24 to 2025-26 | Over no chips |
+|---|---:|---:|
+| No chips | 6,367 | |
+| Calendar (each chip late in its window) | 6,480 | +113 |
+| Best projected week | 6,603 | +236 |
+| Research rules (used in the app) | 6,603 | +236 |
+| Hybrid (best week in the first half, rules in the second) | 6,635 | +268 |
+
+Model-timed chips beat no chips in every season. Between the model-based strategies the order changes from season to season: the same second-half rules scored 1,157 and 1,244 in 2024-25 after different first halves, so path noise (about 90 points a season) is larger than the gaps. The hybrid was worse on the two tuning seasons and better on the hold-out, so it was rejected and the app keeps the research rules.
+
 ## Data
 
 - **FPL API** (`fantasy.premierleague.com/api`): players, fixtures, every player's match history, rules and scoring, the entered team, and the top 1,000 overall managers' squads. Requests are cached and spaced at least one second apart.
@@ -107,7 +132,7 @@ Not used: Understat (offline when this was built). The top-1,000 manager squads 
 - Past injury flags are not available, so backtests cannot test the injury handling.
 - FotMob has no official API: shot maps are read from its public match pages and stop if it changes their layout (the rest of the tool carries on).
 - FPL may refuse requests from some cloud servers. If it does, the pages that need a team ID show a message; the rest still work.
-- The scout rules and optimizer weights are judgement calls that have not been backtested.
+- The scout rules and optimizer weights are judgement calls that have not been backtested. The chip rules come from published practice; the backtest shows model-timed chips help but cannot separate one timing rule from another.
 
 ## Run it locally
 
@@ -127,6 +152,8 @@ Rebuild from the command line:
 .venv/bin/python scripts/scheduled_refresh.py   # data, projections, and the top-1,000 scan after a gameweek
 .venv/bin/python scripts/backtest.py            # backtest results
 .venv/bin/python scripts/run_trials.py          # tuning trials and the trial log
+.venv/bin/python scripts/backtest_chips.py      # chip timing, 3 seasons x 5 strategies (about an hour)
+.venv/bin/python scripts/backtest_methods.py    # the two scouting methods
 .venv/bin/python -m pytest tests
 ```
 
