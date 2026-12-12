@@ -9,9 +9,8 @@ from fpl import pipeline
 from fpl.optimize.checker import check_plan
 from fpl.ingest.fpl_api import game_rules
 from fpl.insights.grade import grade
-from fpl.optimize.chips import NAMES, available, chip_plan, chip_table, chip_values
-
-NAMES_REV = {v: k for k, v in NAMES.items()}
+from fpl.optimize import chip_strategy as cs
+from fpl.optimize.chips import NAMES, available
 from fpl.optimize.models import MIN_GAIN, plan_transfers
 
 
@@ -31,19 +30,12 @@ def run_plan(stamp: str, tid: int, horizon: int, ft_override: int | None, min_ga
 
 
 @st.cache_data(show_spinner=False)
-def run_chips(stamp: str, tid: int):
-    team, players, proj = c.my_team(), c.table("players"), c.proj()
-    gws = c.gameweeks()
-    avail = available(game_rules().get("chips", []), team["chips_used"], gws[0])
-    if avail.empty:
-        return avail, None
-    values = chip_values(team, proj, players, c.rules(), gws, sorted(set(avail.chip)))
-    return avail, values
-
-
-@st.cache_data(show_spinner=False)
-def run_chip_plan(stamp: str, tid: int, chip: str, gw: int) -> dict:
-    return chip_plan(c.my_team(), c.proj(), c.table("players"), c.rules(), c.gameweeks(), chip, gw)
+def run_chip_strategy(stamp: str, tid: int):
+    team, gws = c.my_team(), c.gameweeks()
+    copies = available(game_rules().get("chips", []), team["chips_used"], gws[0])
+    if copies.empty:
+        return None
+    return cs.evaluate(team, c.proj(), c.table("players"), c.rules(), gws, copies)
 
 
 @st.cache_data(show_spinner=False)
@@ -200,102 +192,120 @@ st.caption(f"Squad xP = the best XI from your 15 each week, captain doubled, no 
            "transfers.")
 
 st.subheader("Chips")
-with st.spinner("Valuing chips..."):
-    avail, values = run_chips(stamp, c.current_team_id())
 used = team["chips_used"]
 st.caption("Played: " + (", ".join(f"{NAMES.get(n, n)} GW{g}" for g, n in sorted(used.items())) or "none") + ".")
-if avail.empty:
+with st.spinner("Planning the chips (about 15 seconds the first time)..."):
+    ev = run_chip_strategy(stamp, c.current_team_id())
+if ev is None:
     st.write("No chips left to play this season.")
 else:
-    tab = chip_table(values, avail)
-    for _, r in tab[tab["Expires in view"] & tab["Best gain"].notna()].iterrows():
-        st.warning(f"{r.Chip} ({r.Window}) is lost if not played by the end of its window. Its best week in view is "
-                   f"{r['Best week']}, worth about {r['Best gain']:.1f} xP over keeping the squad as it is.")
-    shown = tab.drop(columns="Expires in view")
-    weeks = [col for col in shown.columns if col.startswith("GW")]
-    shown[weeks] = shown[weeks].map(lambda v: "" if pd.isna(v) else f"{v:.1f}")   # blank, not "None", outside a window
-    c.show(shown, decimals=1)
-    capt = values.set_index("gw")["3xc_who"] if "3xc_who" in values else None
-    st.caption("Extra xP each chip would add in each week, against keeping the current squad with no transfers "
-               "(blank = outside that chip's window). Triple Captain = the captain's xP once more"
-               + (f" (captain each week: {', '.join(f'GW{g} {nm[i]}' for g, i in capt.items())})" if capt is not None else "")
-               + ". Bench Boost = the bench's xP. Free Hit = best squad for that week within your selling value. "
-               "Wildcard = best squad from that week to the end of the view, later weeks weighted down; weeks past "
-               "the view are not counted, so a late Wildcard looks worse than it is. Doubles and blanks change these "
-               "most: none are scheduled in view yet. Estimates from projections, not backtested.")
+    wk = ev["weekly"]
+    rows = ev["rows"]
+    for r in rows:
+        if r["forced"] and r["play"] is not None:
+            st.warning(f"{NAMES[r['chip']]} ({r['window']}) is lost if not played by GW{r['window'].split('-')[1]}. "
+                       f"Recommended: GW{r['play']}.")
+    rows = sorted(rows, key=lambda r: (r["play"] is None, r["play"] or 0, r["window"]))   # plays first, by week
+    plan_tab = pd.DataFrame([{
+        "Chip": NAMES[r["chip"]], "Window": r["window"], "Play": f"GW{r['play']}" if r["play"] else "Hold",
+        "Gain vs your plan": "" if r["gain"] is None else f"{r['gain']:+.1f}"} for r in rows])
+    st.markdown("**Recommended chip plan**")
+    c.show(plan_tab, decimals=1)
+    for r in rows:
+        why = r["why"].removeprefix("Hold: ")
+        line = f"**{NAMES[r['chip']]} ({r['window']}), {'GW' + str(r['play']) if r['play'] else 'hold'}.** {why}"
+        if r["warnings"]:
+            line += " *Watch out: " + "; ".join(r["warnings"]) + ".*"
+        st.markdown("- " + line)
+    st.caption("Each gain is measured against your free-transfer plan (the planner's best moves with your free "
+               "transfers, as in the plan above), not against doing nothing: a chip only earns what ordinary transfers "
+               "could not. One chip per gameweek. A chip whose window closes inside the view is placed in its best "
+               "week; one whose window stays open is held unless its rule fires (doubles, blanks, a Wildcard worth it). "
+               "Rules and thresholds follow the published consensus (FPL Scout, Fantasy Football Hub, Fantasy Football "
+               "Fix, FPL Copilot, FPL Oracle, OneFPL); they are judgement calls, not backtested.")
 
-    # ---- each chip in its best week: the score to expect
-    ctid = c.current_team_id()
-    copies = [r for _, r in tab.iterrows() if pd.notna(r.get("Best week"))]
-    copies.sort(key=lambda r: (int(r.Window.split("-")[1]), list(NAMES).index(NAMES_REV[r.Chip])))   # soonest to expire first
-    keys = {(NAMES_REV[r.Chip], r.Window): r for r in copies}
-    summary = []
-    with st.spinner("Building the chip teams..."):
-        for (chip, window), r in keys.items():
-            cplan = run_chip_plan(stamp, ctid, chip, int(r["Best week"][2:]))
-            summary.append({"Chip": r.Chip, "Window": window, "Play in": r["Best week"],
-                            "Weeks counted": f"GW{cplan['weeks'][0]}" + (f"-{cplan['weeks'][-1]}" if len(cplan["weeks"]) > 1 else ""),
-                            "Score without": cplan["without"], "Score with chip": cplan["with"], "Gain": cplan["gain"]})
-    st.markdown("**If you play each chip in its best week**")
-    c.show(pd.DataFrame(summary), decimals=1)
-    st.caption("Expected points for those weeks: your best XI with the captain doubled, without the chip and with it. "
-               "Wildcard counts every week from the one it is played to the end of the view, with no weighting, so its "
-               "gain here is larger than in the table above. FPL allows one chip per gameweek, so two chips with the same "
-               "best week cannot both be played then.")
+    # squad cliff: your squad against the best possible XI
+    g_list = ev["gws"]
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=[f"GW{g}" for g in g_list], y=[100 * ev["share_hold"][g] for g in g_list],
+                             mode="lines+markers", name="Squad as it is", line=dict(color=viz.MUTED, width=2, dash="dot")))
+    fig.add_trace(go.Scatter(x=[f"GW{g}" for g in g_list], y=[100 * ev["share_plan"][g] for g in g_list],
+                             mode="lines+markers", name="With your free-transfer plan", line=dict(color=viz.ACCENT, width=3)))
+    fig.update_layout(title="Your squad against the best possible XI each week (%)", yaxis_title="% of best possible")
+    viz.chart(fig, "A sudden drop in the solid line is a squad cliff: several of your players hit a bad patch at once "
+                   "and free transfers cannot keep up. That is the week a Wildcard pays. A flat line means free "
+                   "transfers are enough.", height=300, key="chip_cliff")
 
-    # ---- pick a chip and a week, see the team
+    with st.expander("Gain by week for every chip"):
+        tbl = []
+        for r in rows:
+            lo, hi = (int(v) for v in r["window"][2:].split("-"))
+            row = {"Chip": NAMES[r["chip"]], "Window": r["window"]}
+            for g in g_list:
+                if lo <= g <= hi:
+                    v, fired = wk[g][r["chip"]]["gain"], wk[g][r["chip"]]["check"][0]
+                    row[f"GW{g}"] = f"{v:.1f}" + (" *" if fired else "")
+                else:
+                    row[f"GW{g}"] = ""
+            tbl.append(row)
+        c.show(pd.DataFrame(tbl))
+        st.caption("Gain over your free-transfer plan if the chip were played that week. * = the chip's rule fires that "
+                   "week (for example 4+ players to replace and +8 for a Wildcard, a double gameweek for Triple Captain). "
+                   "Wildcard gains count the five weeks from that week.")
+
+    # ---- see the team for a chip
     st.markdown("**See the team for a chip**")
-    labels = [f"{r.Chip} ({w})" for (_, w), r in keys.items()]
-    pick_i = st.segmented_control("Chip", list(range(len(labels))), format_func=lambda i: labels[i], default=0,
-                                  key="chip_pick") if labels else None
+    labels = [f"{NAMES[r['chip']]} ({r['window']})" for r in rows]
+    pick_i = st.segmented_control("Chip", list(range(len(rows))), format_func=lambda i: labels[i], default=0,
+                                  key="chip_pick")
     if pick_i is not None:
-        (chip, window), r = list(keys.items())[pick_i]
-        lo, hi = (int(v) for v in window[2:].split("-"))
-        options = [g for g in c.gameweeks() if lo <= g <= hi]
-        best_gw = int(r["Best week"][2:])
-        gw_pick = st.selectbox("Gameweek to play it", options, index=options.index(best_gw),
-                               format_func=lambda g: f"GW{g}" + ("  (best)" if g == best_gw else ""), key=f"chip_gw_{chip}_{window}")
-        with st.spinner("Building the team..."):
-            cplan = run_chip_plan(stamp, ctid, chip, gw_pick)
-        wk = f"GW{cplan['weeks'][0]}" + (f"-{cplan['weeks'][-1]}" if len(cplan["weeks"]) > 1 else "")
+        r = rows[pick_i]
+        chip = r["chip"]
+        lo, hi = (int(v) for v in r["window"][2:].split("-"))
+        options = [g for g in g_list if lo <= g <= hi]
+        default = r["play"] or max(options, key=lambda g: wk[g][chip]["gain"])
+        gw_pick = st.selectbox("Gameweek to play it", options, index=options.index(default),
+                               format_func=lambda g: f"GW{g}" + ("  (recommended)" if g == r["play"] else ""),
+                               key=f"chip_gw_{chip}_{lo}")
+        w = wk[gw_pick][chip]
+        trigger, reasons, warns = w["check"]
+        weeks = w["weeks"] if chip == "wildcard" else [gw_pick]
+        span = f"GW{weeks[0]}" + (f"-{weeks[-1]}" if len(weeks) > 1 else "")
+        without = sum(ev["plan"][g]["xp_net"] for g in weeks)
         m = st.columns(4)
-        m[0].metric(f"Score without, {wk}", f"{cplan['without']:.1f}")
-        m[1].metric(f"Score with {NAMES[chip]}", f"{cplan['with']:.1f}")
-        m[2].metric("Gain", f"{cplan['gain']:+.1f}")
-        if chip in ("freehit", "wildcard"):
-            m[3].metric("Squad cost", f"{cplan['cost'] / 10:.1f}m",
-                        help=f"{cplan['budget'] / 10:.1f}m available: your selling value plus the bank.")
-        first = cplan["picks"][gw_pick]
+        m[0].metric(f"Your plan, {span}", f"{without:.1f}")
+        m[1].metric(f"With {NAMES[chip]}", f"{without + w['gain']:.1f}")
+        m[2].metric("Gain", f"{w['gain']:+.1f}")
+        m[3].metric("Rule", "Fires" if trigger else "Does not fire",
+                    help="Whether the chip's published rule is met that week. A chip can still be worth playing "
+                         "without it when its window is about to close.")
+        st.markdown("**Why:** " + "; ".join(reasons) + "." + (("  \n**Watch out:** " + "; ".join(warns) + ".") if warns else ""))
+        pick = w["pick"]
         if chip == "3xc":
-            st.write("Triple-captain **" + nm[first["captain"]] + "**. The three best captain options in your XI that week: "
-                     + ", ".join(f"{nm[i]} {x:.2f} xP" for i, x in cplan["captain_options"]) + ". Close numbers mean the choice "
-                     "is nearly a coin toss on projections alone.")
+            st.write(f"Triple-captain **{nm[pick['captain']]}** ({w['start']:.0%} likely to start). Best options in "
+                     "your XI: " + ", ".join(f"{nm[i]} {x:.2f}" for i, x in w["options"]) + ".")
         elif chip == "bboost":
-            st.write("Your bench scores too: " + ", ".join(f"{nm[i]} {float(proj[(proj.player_id == i) & (proj.gw == gw_pick)].xp.sum()):.2f}"
-                                                          for i in first["bench"]) + ".")
-        else:
-            if cplan["outs"]:
-                pp = c.table("players").set_index("player_id")
-                tot = proj[proj.gw.isin(cplan["weeks"])].groupby("player_id").xp.sum()
-                n = max(len(cplan["outs"]), len(cplan["ins"]))
-                swap = pd.DataFrame({
-                    "Out": [nm[i] for i in cplan["outs"]] + [""] * (n - len(cplan["outs"])),
-                    "Out club": [pp.team[i] for i in cplan["outs"]] + [""] * (n - len(cplan["outs"])),
-                    "In": [nm[i] for i in cplan["ins"]] + [""] * (n - len(cplan["ins"])),
-                    "In club": [pp.team[i] for i in cplan["ins"]] + [""] * (n - len(cplan["ins"])),
-                    "In price": [pp.now_cost[i] / 10 for i in cplan["ins"]] + [None] * (n - len(cplan["ins"])),
-                    f"In xP {wk}": [float(tot.get(i, 0.0)) for i in cplan["ins"]] + [None] * (n - len(cplan["ins"]))})
-                c.show(swap, decimals=1, height=36 * (n + 1) + 3)
-            st.caption("Free Hit: this squad plays one week, then your current squad comes back." if chip == "freehit" else
-                       "Wildcard: this squad is kept afterwards. Unlimited free transfers that week; prices in the game may "
-                       "move before you confirm.")
-        viz.chart(viz.pitch(c.cards(first, gw_pick)), c.PITCH_CAPTION, height=560, key=f"chip_pitch_{chip}_{gw_pick}")
-        if chip == "wildcard" and len(cplan["weeks"]) > 1:
-            c.show(pd.DataFrame({"GW": cplan["weeks"],
-                                 "Score without": [cplan["without_by_week"][g] for g in cplan["weeks"]],
-                                 "Score with Wildcard": [cplan["picks"][g]["xp"] for g in cplan["weeks"]],
-                                 "Captain": [nm[cplan["picks"][g]["captain"]] for g in cplan["weeks"]]}), decimals=1)
-            st.caption("Week by week, the Wildcard squad picks its own XI and captain each week.")
+            st.write("Bench: " + ", ".join(f"{nm[i]} {s:.0%} to start" for i, s in zip(pick["bench"], w["bench_start"]))
+                     + ". Squad as your free-transfer plan has it that week, so it assumes the plan's transfers are made.")
+        elif chip in ("freehit", "wildcard"):
+            base_squad = ev["plan"][gw_pick]["squad"] if chip == "freehit" else None
+            outs = w.get("outs") if chip == "wildcard" else [i for i in base_squad if i not in w["squad"]]
+            ins = w.get("ins") if chip == "wildcard" else [i for i in w["squad"] if i not in base_squad]
+            pp = c.table("players").set_index("player_id")
+            tot = proj[proj.gw.isin(weeks)].groupby("player_id").xp.sum()
+            n = max(len(outs), len(ins))
+            if n:
+                pad = lambda L, f, e="": [f(i) for i in L] + [e] * (n - len(L))
+                c.show(pd.DataFrame({"Out": pad(outs, nm.get), "Out club": pad(outs, lambda i: pp.team[i]),
+                                     "In": pad(ins, nm.get), "In club": pad(ins, lambda i: pp.team[i]),
+                                     "In price": pad(ins, lambda i: pp.now_cost[i] / 10, None),
+                                     f"In xP {span}": pad(ins, lambda i: float(tot.get(i, 0.0)), None)}),
+                       decimals=1, height=36 * (n + 1) + 3)
+            st.caption("Free Hit: compared with the squad your plan has that week; this squad plays one week, then "
+                       "yours comes back." if chip == "freehit" else
+                       f"Wildcard: compared with the squad you would bring into GW{gw_pick}; this squad is kept "
+                       f"afterwards. {w['replace']} players replaced, against {w['free_transfers']} free transfer(s).")
+        viz.chart(viz.pitch(c.cards(pick, gw_pick)), c.PITCH_CAPTION, height=560, key=f"chip_pitch_{chip}_{lo}_{gw_pick}")
 
 st.subheader("Current squad")
 ids = team["squad"]

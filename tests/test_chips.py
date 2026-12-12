@@ -1,6 +1,7 @@
 import pandas as pd
 
-from fpl.optimize.chips import available, chip_table
+from fpl.optimize.chips import available
+from fpl.optimize import chip_strategy as cs
 
 WINDOWS = [{"name": n, "start_event": a, "stop_event": b}
            for n in ("wildcard", "freehit", "bboost", "3xc") for a, b in ((2, 19), (20, 38))]
@@ -15,32 +16,43 @@ def test_available_drops_played_and_closed_copies():
     assert len(available(WINDOWS, {}, next_gw=25)) == 4                        # first half closed
 
 
-def test_chip_table_values_only_inside_window():
-    values = pd.DataFrame({"gw": [18, 19, 20], "bboost": [5.0, 9.0, 12.0]})
-    av = pd.DataFrame({"chip": ["bboost", "bboost"], "start_gw": [18, 20], "stop_gw": [19, 38]})
-    t = chip_table(values, av).set_index("Window")
-    assert pd.isna(t.loc["GW18-19", "GW20"]) and t.loc["GW18-19", "Best week"] == "GW19"
-    assert bool(t.loc["GW18-19", "Expires in view"]) and not bool(t.loc["GW20-38", "Expires in view"])
-    assert t.loc["GW20-38", "Best gain"] == 12.0
+def test_wildcard_needs_four_players_and_a_real_gain():
+    ok, reasons, _ = cs.wildcard_checks(replace=6, free_transfers=1, gain=12.0, weeks=5, cliff=False)
+    assert ok and any("replaces 6" in r for r in reasons)
+    assert not cs.wildcard_checks(3, 1, 20.0, 5, False)[0]          # free transfers can do it
+    assert not cs.wildcard_checks(6, 1, 4.0, 5, False)[0]           # not worth a chip over the plan
+    assert not cs.wildcard_checks(5, 5, 20.0, 5, False)[0]          # five banked transfers cover five changes
 
 
-def test_chip_plan_scores_on_made_up_squad():
-    from fpl.optimize.chips import chip_plan
-    from fpl.optimize.rules import Rules
-    pos = ["GKP"] * 3 + ["DEF"] * 7 + ["MID"] * 7 + ["FWD"] * 4
-    players = pd.DataFrame({"player_id": range(1, 22), "web_name": [f"p{i}" for i in range(1, 22)], "position": pos,
-                            "team": [f"T{i % 10}" for i in range(1, 22)], "now_cost": 50, "status": "a"})
-    proj = pd.DataFrame([{"player_id": i, "gw": g, "xp": float(i % 7 + 1), "position": pos[i - 1]}
-                         for i in range(1, 22) for g in (5, 6)])
-    squad = [1, 2, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 18, 19, 20]
-    team = {"squad": squad, "bank": 0, "sell_price": {i: 50 for i in squad}}
-    rules = Rules(squad_count={"GKP": 2, "DEF": 5, "MID": 5, "FWD": 3}, xi_min={"GKP": 1, "DEF": 3, "MID": 2, "FWD": 1},
-                  xi_max={"GKP": 1, "DEF": 5, "MID": 5, "FWD": 3}, squad_size=15, xi_size=11, team_limit=3,
-                  budget=1000, max_free_transfers=5, sell_fee=0.5)
-    bb = chip_plan(team, proj, players, rules, [5, 6], "bboost", 5)
-    xp5 = proj[proj.gw == 5].set_index("player_id").xp
-    assert abs(bb["with"] - bb["without"] - xp5[bb["picks"][5]["bench"]].sum()) < 1e-9
-    tc = chip_plan(team, proj, players, rules, [5, 6], "3xc", 5)
-    assert abs(tc["gain"] - xp5[tc["picks"][5]["captain"]]) < 1e-9
-    wc = chip_plan(team, proj, players, rules, [5, 6], "wildcard", 5)
-    assert wc["weeks"] == [5, 6] and wc["gain"] >= -1e-9 and len(wc["squad"]) == 15
+def test_freehit_wants_a_blank_or_disruption():
+    assert cs.freehit_checks(changes=9, blanks=5, likely_starters=10, gain=12)[0]
+    ok, _, warns = cs.freehit_checks(changes=9, blanks=0, likely_starters=15, gain=6)
+    assert not ok and any("11 likely starters" in w for w in warns)
+    assert not cs.freehit_checks(changes=2, blanks=6, likely_starters=9, gain=6)[0]
+
+
+def test_benchboost_needs_starting_bench():
+    assert cs.benchboost_checks([0.9, 0.9, 0.95, 0.8], bench_doubles=2, after_wc=False, gain=15)[0]
+    assert cs.benchboost_checks([0.9, 0.9, 0.95, 0.8], bench_doubles=0, after_wc=True, gain=12)[0]
+    ok, _, warns = cs.benchboost_checks([0.9, 0.9, 0.95, 0.0], 3, False, 9)
+    assert not ok and warns
+
+
+def test_triple_captain_wants_a_double_and_a_sure_starter():
+    assert cs.triplecaptain_checks(start=0.95, lead=1.0, double=True, gain=10)[0]
+    assert not cs.triplecaptain_checks(start=0.95, lead=1.0, double=False, gain=6)[0]
+    assert not cs.triplecaptain_checks(start=0.6, lead=1.0, double=True, gain=8)[0]
+
+
+def test_schedule_one_chip_per_week_and_forced_chips_played():
+    options = {"fh": {15: 5.0, 16: 1.0}, "bb": {15: 10.0, 19: 14.0}, "tc": {}}
+    out = cs.schedule(options, forced={"fh", "bb"})
+    assert out == {"fh": 15, "bb": 19, "tc": None}
+    clash = cs.schedule({"a": {15: 9.0}, "b": {15: 8.0, 16: 1.0}}, forced={"a", "b"})
+    assert clash == {"a": 15, "b": 16}
+
+
+def test_schedule_counts_wildcard_then_benchboost_synergy():
+    options = {"wc": {20: 3.0, 21: 2.0}, "bb": {21: 5.0, 25: 6.0}}
+    syn = lambda a: 4.0 if a["wc"] is not None and a["bb"] is not None and a["bb"] - a["wc"] in (1, 2) else 0.0
+    assert cs.schedule(options, forced={"wc", "bb"}, synergy=syn) == {"wc": 20, "bb": 21}
